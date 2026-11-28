@@ -21,8 +21,8 @@ runs/
 __pycache__/
 # Testbench runner output
 tb/run-*/
-# Bộ test đội tb_doi
-tb_doi/run_*/
+# Test public/hidden của thầy (pub_hid_tb)
+pub_hid_tb/run_*/
 # STA skills
 docs/sta/skills/
 apb-uart-sta-layout-sinh-vien_2026-11-20/
