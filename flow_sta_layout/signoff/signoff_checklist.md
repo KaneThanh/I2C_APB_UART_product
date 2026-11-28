@@ -9,7 +9,7 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 |---|---|---|---|---|
 | 1 | Module `apb_uart` đúng tên và 16 cổng | đối chiếu spec §2.1 | ☐ | |
 | 2 | `verilator --lint-only -Wall`: 0 dòng `%Warning` (2 top) | `make lint` | ☐ | `out/lint/*.log` |
-| 3 | Yosys `proc`: 0 latch | `out/<TOP>/synth/latch.rpt` | ☐ | |
+| 3 | Yosys `proc`: 0 latch | `bash ../scripts/lint.sh` (Yosys latch check) | ☐ | |
 | 4 | Một net clock `pclk`, không clock sinh bằng logic | `out/<TOP>/sta/pre_ss/check_setup.rpt`; CTS chỉ có 1 cây | ☐ | |
 | 5 | `rx`, `cts_n` (và SPI) qua 2 FF đồng bộ | RTL `sync_2ff`; netlist có `u_sync_*` | ☐ | |
 | 6 | Không `initial`, `#delay`, `$display`, không gọi cell `sky130_` trong `rtl/` | `grep -nE "initial\|#[0-9]\|\\$display\|sky130_" rtl/*.v` | ☐ | |
@@ -18,7 +18,7 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 
 | # | Mục | ✔ | Bằng chứng |
 |---|---|---|---|
-| 7 | Netlist Yosys 2 top, `check -assert` sạch, không cell `$` chưa ánh xạ | ☐ | `out/<TOP>/synth/stat.rpt` |
+| 7 | Netlist Yosys 2 top, `check -assert` sạch, không cell `$` chưa ánh xạ | ☐ | `out/<TOP>/synth/<TOP>.stat.txt` |
 | 8 | Người kiểm chứng: 20 test công khai PASS trên netlist `apb_uart` | ☐ | log từ người kiểm chứng |
 
 ## G6 — STA, LEC (21/11)
@@ -27,7 +27,7 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 |---|---|---|---|
 | 9 | SDC: `create_clock` 40 ns trên `pclk`/`clk`, input/output delay mọi cổng, `check_setup` không có endpoint thiếu ràng buộc | ☐ | `out/<TOP>/sta/pre_ss/check_setup.rpt` |
 | 10 | Setup WS ≥ 0 ở ss (trước layout, 2 top) | ☐ | `out/<TOP>/sta/pre_ss/summary.txt` |
-| 11 | Hold WS ≥ 0 ở tt/ss/ff (sau route, 9 corner) | ☐ | `make metrics`, `out/<TOP>/sta/post_ff_min/summary.txt` |
+| 11 | Hold WS ≥ 0 ở tt/ss/ff (sau route, 9 corner) | ☐ | `make metrics`, `out/<TOP>/sta/post_ff_min/summary.rpt` |
 | 12 | eqy: RTL ≡ netlist Yosys (`apb_uart`, `tt_um`) | ☐ | `out/<TOP>/lec/syn/eqy.log` dòng `Successfully proved` |
 | 13 | eqy: RTL ≡ netlist sau layout (`tt_um`) | ☐ | `out/tt_um_hust_apb_uart/lec/pnr/eqy.log` |
 

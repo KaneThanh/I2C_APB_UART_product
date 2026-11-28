@@ -9,9 +9,8 @@
 #   make synth        [TOP=...]                 Yosys netlist -> out/<TOP>/synth/
 #   make sta          [TOP=...] [CORNER=ss]     pre-layout STA, ideal clock -> out/<TOP>/sta/pre_<CORNER>/
 #   make sta_all      [TOP=...]                 pre-layout STA at tt, ss, ff
-#   make sta_ref      [TOP=...]                 pre-layout STA with LibreLane's default SDC (committee view)
 #   make lec_syn      [TOP=...]                 eqy: RTL == Yosys netlist
-#   make tt_export    TT_REPO=<dir>             copy RTL, SDC and config.json into <dir>/src
+#   make tt_export    TT_REPO=<dir>             copy RTL and config.json into <dir>/src
 #   make harden       TT_REPO=<dir>             LibreLane through tt_tool (as in GitHub Actions)
 #   make harden_apb                             LibreLane on apb_uart alone (GLS netlist only)
 #   make sta_post     [TOP=...] [RUN=...]       post-layout STA: ss+max SPEF, tt+nom, ff+min SPEF
@@ -22,6 +21,8 @@
 #   make clean
 #
 # TOP: tt_um_hust_apb_uart (default, taped out) or apb_uart (APB top, for STA/LEC/GLS only).
+# synth/synth.tcl, sta/sta.tcl and constraints/tt_wrapper.sdc are copies of the student kit
+# (apb-uart-sta-layout-sinh-vien_2026-11-20/public-tests/sta): keep them identical.
 # Environment: LibreLane 3.0.14 nix-shell (yosys, sta, eqy, verilator), PDK_ROOT with sky130A.
 # =============================================================================
 SHELL     := /bin/bash
@@ -47,16 +48,14 @@ TT_SRC    := $(CORE_SRC) $(ROOT)/rtl/spi2apb.v $(ROOT)/rtl/tt_um_hust_apb_uart.v
 TOP       ?= tt_um_hust_apb_uart
 ifeq ($(TOP),apb_uart)
 SRCS      := $(APB_SRC)
-ASYNC_IN  := rx cts_n
+SDC       := constraints/apb_uart.sdc
 RUN       ?= $(lastword $(sort $(wildcard librelane_apb_uart/runs/*)))
 else
 SRCS      := $(TT_SRC)
-ASYNC_IN  := ui_in[0] ui_in[1] ui_in[2] ui_in[3] ui_in[4]
+SDC       := constraints/tt_wrapper.sdc
 TT_REPO   ?= $(ROOT)/../tt_repo
 RUN       ?= $(TT_REPO)/runs/wokwi
 endif
-SDC       := constraints/$(TOP).sdc
-SDC_REF   := constraints/ref/librelane_base_$(if $(filter apb_uart,$(TOP)),apb_uart,tt_um).sdc
 CORNER    ?= ss
 O         := out/$(TOP)
 NL        := $(O)/synth/$(TOP).v
@@ -67,7 +66,7 @@ SPEF_DIR  = $(RUN)/final/spef
 
 export PDK_ROOT PDK
 
-.PHONY: help all lint synth sta sta_all sta_ref lec_syn tt_export harden harden_apb \
+.PHONY: help all lint synth sta sta_all lec_syn tt_export harden harden_apb \
         sta_post lec_pnr gls metrics signoff clean
 
 help:
@@ -89,27 +88,21 @@ out/dont_use.txt: $(DU_DIR)/no_synth.cells $(DU_DIR)/drc_exclude.cells
 
 synth: out/dont_use.txt
 	@mkdir -p $(O)/synth
-	TOP=$(TOP) LIB=$(LIB_tt) DONT_USE=$(abspath out/dont_use.txt) OUT=$(O)/synth SRCS="$(SRCS)" \
+	TOP=$(TOP) LIB=$(LIB_tt) DONT_USE=$(abspath out/dont_use.txt) OUT_V=$(NL) SRCS="$(SRCS)" \
 	  $(YOSYS) -q -l $(O)/synth/synth.log -c synth/synth.tcl
-	@grep -E "Chip area|cells$$" $(O)/synth/stat.rpt | tail -2
-	@n=$$(grep -c '^ *assign ' $(NL) || true); [ "$$n" = 0 ] || echo "WARNING: $$n assign statements in $(NL)"
+	@grep -E "Chip area|cells$$" $(O)/synth/$(TOP).stat.txt | tail -2
 
-# ---- 3. pre-layout STA: ideal clock, pre-CTS uncertainty, zero wire load ----------------------
+# ---- 3. pre-layout STA: ideal clock, zero wire load -------------------------------------------
 sta:
 	@test -f $(NL) || { echo "missing $(NL): run make synth first"; exit 2; }
 	@test -n "$(LIB_$(CORNER))" || { echo "CORNER must be tt, ss or ff"; exit 2; }
-	OPENLANE_SDC_IDEAL_CLOCKS=1 TOP=$(TOP) NETLIST=$(NL) SDC=$(or $(SDC_USE),$(SDC)) LIB=$(LIB_$(CORNER)) \
-	  CORNER=$(CORNER) OUT=$(O)/sta/$(or $(STA_TAG),pre)_$(CORNER) ASYNC_IN="$(ASYNC_IN)" \
-	  $(STA) -no_splash -exit sta/sta.tcl > $(O)/sta_$(or $(STA_TAG),pre)_$(CORNER).log 2>&1 \
-	  || { tail -20 $(O)/sta_$(or $(STA_TAG),pre)_$(CORNER).log; exit 1; }
-	@cat $(O)/sta/$(or $(STA_TAG),pre)_$(CORNER)/summary.txt
+	TOP=$(TOP) NETLIST=$(NL) SDC=$(SDC) LIB=$(LIB_$(CORNER)) CORNER=$(CORNER) OUT=$(O)/sta/pre_$(CORNER) \
+	  $(STA) -no_splash -exit sta/sta.tcl > $(O)/sta_pre_$(CORNER).log 2>&1 \
+	  || { tail -20 $(O)/sta_pre_$(CORNER).log; exit 1; }
+	@cat $(O)/sta/pre_$(CORNER)/summary.txt
 
 sta_all:
 	@for c in ss tt ff; do $(MAKE) --no-print-directory sta TOP=$(TOP) CORNER=$$c || exit 1; done
-
-# Same netlist, LibreLane's default SDC: what the committee's common configuration will see.
-sta_ref:
-	@$(MAKE) --no-print-directory sta TOP=$(TOP) CORNER=ss SDC_USE=$(SDC_REF) STA_TAG=ref
 
 # ---- 4. LEC after synthesis (gate G6) -----------------------------------------------------------
 lec_syn:
@@ -121,7 +114,7 @@ lec_syn:
 tt_export:
 	@test -f $(TT_REPO)/info.yaml || { echo "TT_REPO=$(TT_REPO) has no info.yaml"; exit 2; }
 	cp $(TT_SRC) $(TT_REPO)/src/
-	cp constraints/tt_um_hust_apb_uart.sdc librelane_tt/config.json $(TT_REPO)/src/
+	cp librelane_tt/config.json $(TT_REPO)/src/
 	@echo "copied; check info.yaml source_files lists: $(notdir $(TT_SRC))"
 
 harden: tt_export
@@ -130,7 +123,7 @@ harden: tt_export
 harden_apb:
 	$(LIBRELANE) --pdk-root $(PDK_ROOT) librelane_apb_uart/config.json
 
-# ---- 6. post-layout STA: propagated clock, post-CTS uncertainty, extracted RC -----------------
+# ---- 6. post-layout STA: extracted RC; sta_post.tcl sets propagated clocks when SPEF is given ----
 # setup at the slow corner with max RC, hold at the fast corner with min RC, tt for power.
 sta_post:
 	@test -f $(PNR_NL) || { echo "missing $(PNR_NL): run the layout first (RUN=$(RUN))"; exit 2; }
@@ -140,10 +133,10 @@ sta_post:
 	  case $$lc in ss) lib=$(LIB_ss);; tt) lib=$(LIB_tt);; ff) lib=$(LIB_ff);; esac; \
 	  spef=$(SPEF_DIR)/$$rc/$(TOP).$$rc.spef; test -f $$spef || { echo "missing $$spef"; exit 2; }; \
 	  OPENLANE_SDC_IDEAL_CLOCKS=0 TOP=$(TOP) NETLIST=$(PNR_NL) SPEF=$$spef SDC=$(SDC) LIB=$$lib \
-	    CORNER=$$lc OUT=$(O)/sta/post_$${lc}_$$rc ASYNC_IN="$(ASYNC_IN)" \
-	    $(STA) -no_splash -exit sta/sta.tcl > $(O)/sta_post_$${lc}_$$rc.log 2>&1 \
+	    CORNER=$$lc OUT=$(O)/sta/post_$${lc}_$$rc \
+	    $(STA) -no_splash -exit sta/sta_post.tcl > $(O)/sta_post_$${lc}_$$rc.log 2>&1 \
 	    || { tail -20 $(O)/sta_post_$${lc}_$$rc.log; exit 1; }; \
-	  cat $(O)/sta/post_$${lc}_$$rc/summary.txt; \
+	  echo "== post $$lc $$rc"; cat $(O)/sta/post_$${lc}_$$rc/summary.rpt; \
 	done
 
 lec_pnr:
