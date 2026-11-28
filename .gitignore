@@ -23,3 +23,5 @@ __pycache__/
 tb/run-*/
 # Bộ test đội tb_doi
 tb_doi/run_*/
+# STA skills
+docs/sta/skills/
