@@ -30,11 +30,11 @@ ROOT      := $(abspath ..)
 PDK_ROOT  ?= $(HOME)/.ciel
 PDK       ?= sky130A
 SKY130A   ?= $(PDK_ROOT)/$(PDK)
-PDK_HD    := $(SKY130A)/libs.ref/sky130_fd_sc_hd
-DU_DIR    := $(SKY130A)/libs.tech/openlane/sky130_fd_sc_hd
-LIB_tt    := $(PDK_HD)/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
-LIB_ss    := $(PDK_HD)/lib/sky130_fd_sc_hd__ss_100C_1v60.lib
-LIB_ff    := $(PDK_HD)/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib
+PDK_HD    ?= $(SKY130A)/libs.ref/sky130_fd_sc_hd
+DU_DIR    ?= $(SKY130A)/libs.tech/openlane/sky130_fd_sc_hd
+LIB_tt    ?= $(PDK_HD)/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+LIB_ss    ?= $(PDK_HD)/lib/sky130_fd_sc_hd__ss_100C_1v60.lib
+LIB_ff    ?= $(PDK_HD)/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib
 YOSYS     ?= yosys
 STA       ?= sta
 VERILATOR ?= verilator
@@ -82,9 +82,11 @@ lint:
 	@! grep -h "%Warning\|%Error" out/lint/*.log && echo "LINT PASS: 0 %Warning"
 
 # ---- 2. synthesis ---------------------------------------------------------------------------------
-out/dont_use.txt: $(DU_DIR)/no_synth.cells $(DU_DIR)/drc_exclude.cells
+DU_FILES  ?= $(DU_DIR)/no_synth.cells $(DU_DIR)/drc_exclude.cells
+out/dont_use.txt: $(wildcard $(DU_FILES))
 	@mkdir -p out
-	cat $^ | sed -E 's/#.*//; s/[[:space:]]+//g' | grep -v '^$$' | LC_ALL=C sort -u > $@
+	@for f in $(DU_FILES) $(LIB_tt); do test -f $$f || { echo "missing $$f: set PDK_ROOT, or LIB_tt/LIB_ss/LIB_ff and DU_FILES (README section 1)"; exit 2; }; done
+	cat $(DU_FILES) | sed -E 's/#.*//; s/[[:space:]]+//g' | grep -v '^$$' | LC_ALL=C sort -u > $@
 
 synth: out/dont_use.txt
 	@mkdir -p $(O)/synth

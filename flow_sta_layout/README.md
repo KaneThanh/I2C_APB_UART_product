@@ -18,6 +18,18 @@ nix-shell ~/librelane/shell.nix
 export PDK_ROOT=$HOME/.ciel
 ```
 
+`PDK_ROOT` must contain `sky130A/libs.ref/sky130_fd_sc_hd/lib/*.lib` and `sky130A/libs.tech/openlane/sky130_fd_sc_hd/{no_synth,drc_exclude}.cells`. If your PDK has another layout (for example OpenROAD-flow-scripts), give the files directly:
+
+```bash
+make synth LIB_tt=<dir>/sky130_fd_sc_hd__tt_025C_1v80.lib DU_FILES="<dir>/no_synth.cells <dir>/drc_exclude.cells"
+```
+
+`LIB_ss` and `LIB_ff` work the same way for `make sta`. To find the files:
+
+```bash
+find / -name 'sky130_fd_sc_hd__tt_025C_1v80.lib' -o -name 'drc_exclude.cells' 2>/dev/null
+```
+
 Harden needs a separate checkout of your Tiny Tapeout repository. It holds `info.yaml`, `src/`, and `tt/` (tt-support-tools):
 
 ```bash
