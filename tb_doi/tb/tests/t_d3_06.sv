@@ -1,0 +1,8 @@
+// D3.06 — spec 4.3, 6.1: bộ phát 24 dạng khung ở 57 600 baud, 3 mẫu mỗi dạng.
+// Nội dung kiểm: tx_sweep(5, 3).
+// Tiêu chí đạt: 72 khung đúng.
+task automatic t_d3_06();
+  set_watchdog(72.0 * 3.0 * fr_of(cfg_of_index(23), 5) + 1.0e6);
+  tb_start();
+  tx_sweep(5, 3, "D3.06 57600");
+endtask
