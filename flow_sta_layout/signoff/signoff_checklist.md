@@ -1,6 +1,6 @@
 # Checklist sign-off G2–G9 (điền đường dẫn bằng chứng vào cột cuối)
 
-Mục lấy từ danh mục kiểm tra G1–G9 trong `HD-APB-UART-tuong-tac.html` (§13) và tiêu chí gate trong spec §15.
+Lệnh chạy trong `flow_sta_layout/` (xem README.md). Mục lấy từ danh mục kiểm tra G1–G9 trong `HD-APB-UART-tuong-tac.html` (§13) và tiêu chí gate trong spec §15.
 Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 
 ## G2 — RTL + lint (14/11, nộp bù)
@@ -8,9 +8,9 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 | # | Mục | Lệnh / nơi xem | ✔ | Bằng chứng |
 |---|---|---|---|---|
 | 1 | Module `apb_uart` đúng tên và 16 cổng | đối chiếu spec §2.1 | ☐ | |
-| 2 | `verilator --lint-only -Wall`: 0 dòng `%Warning` (2 top) | `make -C flow lint` | ☐ | `build/lint/*.log` |
-| 3 | Yosys `proc`: 0 latch | `build/syn/*/latch_check.rpt` | ☐ | |
-| 4 | Một net clock `pclk`, không clock sinh bằng logic | `check_setup` trong `build/sta/*/check_setup.rpt`; CTS chỉ có 1 cây | ☐ | |
+| 2 | `verilator --lint-only -Wall`: 0 dòng `%Warning` (2 top) | `make lint` | ☐ | `out/lint/*.log` |
+| 3 | Yosys `proc`: 0 latch | `out/<TOP>/synth/latch.rpt` | ☐ | |
+| 4 | Một net clock `pclk`, không clock sinh bằng logic | `out/<TOP>/sta/pre_ss/check_setup.rpt`; CTS chỉ có 1 cây | ☐ | |
 | 5 | `rx`, `cts_n` (và SPI) qua 2 FF đồng bộ | RTL `sync_2ff`; netlist có `u_sync_*` | ☐ | |
 | 6 | Không `initial`, `#delay`, `$display`, không gọi cell `sky130_` trong `rtl/` | `grep -nE "initial\|#[0-9]\|\\$display\|sky130_" rtl/*.v` | ☐ | |
 
@@ -18,25 +18,25 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 
 | # | Mục | ✔ | Bằng chứng |
 |---|---|---|---|
-| 7 | Netlist Yosys 2 top, `check -assert` sạch, không cell `$` chưa ánh xạ | ☐ | `build/syn/*/stat.rpt` |
+| 7 | Netlist Yosys 2 top, `check -assert` sạch, không cell `$` chưa ánh xạ | ☐ | `out/<TOP>/synth/stat.rpt` |
 | 8 | Người kiểm chứng: 20 test công khai PASS trên netlist `apb_uart` | ☐ | log từ người kiểm chứng |
 
 ## G6 — STA, LEC (21/11)
 
 | # | Mục | ✔ | Bằng chứng |
 |---|---|---|---|
-| 9 | SDC: `create_clock` 40 ns trên `pclk`/`clk`, input/output delay mọi cổng, `check_setup` không có endpoint thiếu ràng buộc | ☐ | `build/sta/*/check_setup.rpt` |
-| 10 | Setup WS ≥ 0 ở ss (trước layout, 2 top) | ☐ | `build/sta/*/ss/summary.rpt` |
-| 11 | Hold WS ≥ 0 ở tt/ss/ff (sau route, 9 corner) | ☐ | `make -C flow metrics` |
-| 12 | eqy: RTL ≡ netlist Yosys (`apb_uart`, `tt_um`) | ☐ | `build/lec/*_syn/eqy.log` dòng `Successfully proved` |
-| 13 | eqy: RTL ≡ netlist sau layout (`tt_um`) | ☐ | `build/lec/tt_um_pnr/eqy.log` |
+| 9 | SDC: `create_clock` 40 ns trên `pclk`/`clk`, input/output delay mọi cổng, `check_setup` không có endpoint thiếu ràng buộc | ☐ | `out/<TOP>/sta/pre_ss/check_setup.rpt` |
+| 10 | Setup WS ≥ 0 ở ss (trước layout, 2 top) | ☐ | `out/<TOP>/sta/pre_ss/summary.txt` |
+| 11 | Hold WS ≥ 0 ở tt/ss/ff (sau route, 9 corner) | ☐ | `make metrics`, `out/<TOP>/sta/post_ff_min/summary.txt` |
+| 12 | eqy: RTL ≡ netlist Yosys (`apb_uart`, `tt_um`) | ☐ | `out/<TOP>/lec/syn/eqy.log` dòng `Successfully proved` |
+| 13 | eqy: RTL ≡ netlist sau layout (`tt_um`) | ☐ | `out/tt_um_hust_apb_uart/lec/pnr/eqy.log` |
 
 ## G7 — Layout (24/11)
 
 | # | Mục | ✔ | Bằng chứng |
 |---|---|---|---|
 | 14 | LibreLane hết flow trên template TT, tile 1×1 (`info.yaml: tiles "1x1"`) | ☐ | Actions `gds` xanh |
-| 15 | Setup, hold WS sau route ≥ 0 (ss setup, mọi corner hold) | ☐ | `build/metrics.md` |
+| 15 | Setup, hold WS sau route ≥ 0 (ss setup, mọi corner hold) | ☐ | `out/<TOP>/metrics.md` |
 | 16 | Commit tại chỗ và commit trên GitHub cho cùng metrics | ☐ | 2 file `metrics.json` |
 
 ## G8 — GLS (26/11)
@@ -60,7 +60,7 @@ Commit được chấm: `__________` (tag `v1.0`), ngày `__/11/2026`.
 | 26 | Báo cáo đủ 10 mục phần E của tiêu chí chấm | ☐ | `docs/reports/final.pdf` |
 | 27 | Tag `v1.0` trỏ đúng commit đã chấm | ☐ | `git show v1.0` |
 
-## Chỉ số ghi vào báo cáo (lấy từ `build/metrics.md`)
+## Chỉ số ghi vào báo cáo (lấy từ `out/<TOP>/metrics.md`)
 
 | Chỉ số | Baseline 16/11 | Bản nộp |
 |---|---|---|

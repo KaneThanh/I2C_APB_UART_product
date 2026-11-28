@@ -1,9 +1,7 @@
 {
-  "//": "Harden riêng apb_uart, CHỈ để có netlist + SDF tt/ss/ff cho GLS 20 test công khai (phương án D1-b).",
-  "//": "Layout này KHÔNG được tape-out. Trạng thái: [CHƯA XÁC MINH] — chưa chạy.",
-  "//": "Chạy (trong nix-shell LibreLane 3.0.14, từ gốc repo):",
-  "//": "  librelane --pdk-root ~/.ciel flow/librelane_apb_uart/config.json",
-  "//": "Kết quả: flow/librelane_apb_uart/runs/<tag>/final/{nl,sdf}/",
+  "//": "Harden apb_uart alone, only to get a netlist and tt/ss/ff SDF for gate-level simulation of the APB tests.",
+  "//": "This layout is NOT taped out. Run: make harden_apb (or librelane --pdk-root $PDK_ROOT config.json).",
+  "//": "Results: librelane_apb_uart/runs/<tag>/final/{nl,sdf,spef}/",
 
   "DESIGN_NAME": "apb_uart",
   "VERILOG_FILES": [
@@ -18,15 +16,19 @@
 
   "CLOCK_PORT": "pclk",
   "CLOCK_PERIOD": 40,
-  "//": "SDC: dùng mặc định của LibreLane (base.sdc), cùng giá trị với constraints/apb_uart.sdc và tt_wrapper.sdc.",
+  "PNR_SDC_FILE": "dir::../constraints/apb_uart.sdc",
+  "SIGNOFF_SDC_FILE": "dir::../constraints/apb_uart.sdc",
+  "SYNTH_STRATEGY": "AREA 0",
 
-  "//": "Tự tính kích thước die từ diện tích (~9 000 µm² logic); 92 chân tín hiệu cần chu vi đủ lớn.",
+  "//": "Die sized from cell area; 92 signal pins need enough perimeter.",
   "FP_SIZING": "relative",
   "FP_CORE_UTIL": 40,
   "PL_TARGET_DENSITY_PCT": 55,
 
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "SETUP_VIOLATION_CORNERS": ["*"],
+  "HOLD_VIOLATION_CORNERS": ["*"],
   "RUN_LINTER": true,
   "RUN_KLAYOUT_XOR": false
 }
