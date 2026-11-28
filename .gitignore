@@ -21,3 +21,5 @@ runs/
 __pycache__/
 # Testbench runner output
 tb/run-*/
+# STA skills
+docs/sta/skills/
