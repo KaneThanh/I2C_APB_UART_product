@@ -18,8 +18,7 @@
 
   "CLOCK_PORT": "pclk",
   "CLOCK_PERIOD": 40,
-  "PNR_SDC_FILE": "dir::../constraints/apb_uart.sdc",
-  "SIGNOFF_SDC_FILE": "dir::../constraints/apb_uart.sdc",
+  "//": "SDC: dùng mặc định của LibreLane (base.sdc), cùng giá trị với constraints/apb_uart.sdc và tt_wrapper.sdc.",
 
   "//": "Tự tính kích thước die từ diện tích (~9 000 µm² logic); 92 chân tín hiệu cần chu vi đủ lớn.",
   "FP_SIZING": "relative",

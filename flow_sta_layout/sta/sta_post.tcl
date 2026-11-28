@@ -1,16 +1,13 @@
+# sta_post.tcl — script STA cũ của dự án (trước là flow/sta/sta.tcl), giữ lại cho STA sau layout có SPEF (make sta_post).
+# STA trước P&R dùng sta/sta.tcl của bộ đề sinh viên.
 # =============================================================================
 # STA một corner bằng OpenSTA (2.7.0 trong môi trường LibreLane 3.0.14).
 # Trạng thái: đã chạy 16/11/2026 trên netlist Yosys của 2 top, 3 corner (make -C flow sta_pre) [ĐÃ ĐO].
 #             Chế độ có SPEF (sau layout) [CHƯA XÁC MINH].
 #
-# Cách dùng (flow/Makefile gọi sẵn):
-#   TOP=apb_uart NETLIST=build/syn/apb_uart/apb_uart.nl.v SDC=flow/constraints/apb_uart.sdc \
-#   LIB=$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib \
-#   CORNER=ss OUT=build/sta/apb_uart/ss OPENLANE_SDC_IDEAL_CLOCKS=1 \
-#   sta -no_init -no_splash -exit flow/sta/sta.tcl
-#
-# Sau layout: NETLIST=runs/wokwi/final/nl/<top>.nl.v, SPEF=runs/wokwi/final/spef/nom/<top>.nom.spef,
-#             OPENLANE_SDC_IDEAL_CLOCKS=0. (LibreLane đã tự chạy STA 9 corner; dùng script này để
+# Cách dùng: make sta_post (trong flow_sta_layout). SDC: constraints/tt_wrapper.sdc hoặc constraints/apb_uart.sdc.
+# Sau layout: NETLIST=runs/wokwi/final/nl/<top>.nl.v, SPEF=runs/wokwi/final/spef/nom/<top>.nom.spef;
+#             có SPEF thì script tự bật clock propagated. (LibreLane đã tự chạy STA 9 corner; dùng script này để
 #             kiểm tra chéo hoặc lấy báo cáo đường đi theo ý mình.)
 # =============================================================================
 
@@ -36,6 +33,10 @@ if { [info exists ::env(SPEF)] && $::env(SPEF) ne "" } {
     read_spef $::env(SPEF)
 }
 read_sdc $sdc
+# SDC theo bộ đề sinh viên luôn để clock lý tưởng; sau layout (có SPEF) dùng trễ thật của cây clock.
+if { [info exists ::env(SPEF)] && $::env(SPEF) ne "" } {
+    set_propagated_clock [all_clocks]
+}
 
 # --- kiểm tra ràng buộc ---
 check_setup -verbose -unconstrained_endpoints -multiple_clock -no_clock -loops > $out/check_setup.rpt
