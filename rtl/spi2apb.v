@@ -42,11 +42,7 @@ module spi2apb
     if (!presetn) begin
       sclk_q    <= 1'b0;
       cnt_q     <= 6'd0;
-      sr_q      <= 32'd0;
-      rw_q      <= 1'b0;
-      cerr_q    <= 1'b0;
       perr_q    <= 1'b0;
-      addr_q    <= 4'd0;
       psel_q    <= 1'b0;
       penable_q <= 1'b0;
       miso_q    <= 1'b0;
@@ -70,16 +66,6 @@ module spi2apb
         if (access) perr_q <= pslverr;
       end
 
-      if (rise & (cnt_q == 6'd7)) begin                         // 8th bit of cmd arrives on mosi_s
-        rw_q   <= sr_q[6];
-        cerr_q <= |sr_q[5:3];
-        addr_q <= {sr_q[2:0], mosi_s};
-      end
-
-      if (access & ~rw_q)                       sr_q <= prdata;
-      else if (rise & ~rd_mode)                 sr_q <= {sr_q[30:0], mosi_s};
-      else if (fall & rd_mode & in_data)        sr_q <= {sr_q[30:0], 1'b0};
-
       // bit k goes out on the falling edge after k rising edges
       if (!active) miso_q <= 1'b0;
       else if (fall) begin
@@ -89,4 +75,18 @@ module spi2apb
         else                         miso_q <= 1'b0;
       end
     end
+
+  // No reset: each frame shifts in its command before rd_go/wr_go, and psel_q (reset) gates every APB use;
+  // miso uses sr_q, rw_q, cerr_q only from bit 16 on, after they are loaded.
+  always @(posedge pclk) begin
+    if (rise & (cnt_q == 6'd7)) begin                           // 8th bit of cmd arrives on mosi_s
+      rw_q   <= sr_q[6];
+      cerr_q <= |sr_q[5:3];
+      addr_q <= {sr_q[2:0], mosi_s};
+    end
+
+    if (access & ~rw_q)                       sr_q <= prdata;
+    else if (rise & ~rd_mode)                 sr_q <= {sr_q[30:0], mosi_s};
+    else if (fall & rd_mode & in_data)        sr_q <= {sr_q[30:0], 1'b0};
+  end
 endmodule

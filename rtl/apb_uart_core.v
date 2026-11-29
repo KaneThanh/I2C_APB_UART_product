@@ -1,5 +1,6 @@
 // UART core: the apb_uart ports plus three status outputs for the Tiny Tapeout wrapper pins.
-// TX and RX each own a baud_gen, restarted at their start bit and enabled only while busy.
+// TX and RX each own a baud_gen, restarted at their start bit and enabled only while busy
+// (after srst both FSMs are idle, so baud_gen needs neither srst nor presetn).
 module apb_uart_core
   (input pclk, input presetn,
    input psel, input penable, input pwrite, input [11:0] paddr, input [3:0] pstrb, input [31:0] pwdata,
@@ -41,11 +42,11 @@ module apb_uart_core
      .rts_n(rts_n), .irq(irq));
 
   baud_gen u_baud_tx
-    (.pclk(pclk), .presetn(presetn), .clr(tx_baud_clr | srst), .en(tx_baud_en),
+    (.pclk(pclk), .clr(tx_baud_clr), .en(tx_baud_en),
      .div_int(div_int), .div_frac(div_frac), .tick(tx_tick));
 
   baud_gen u_baud_rx
-    (.pclk(pclk), .presetn(presetn), .clr(rx_baud_clr), .en(rx_baud_en),   // rx_baud_clr includes srst
+    (.pclk(pclk), .clr(rx_baud_clr), .en(rx_baud_en),
      .div_int(div_int), .div_frac(div_frac), .tick(rx_tick));
 
   uart_tx u_tx

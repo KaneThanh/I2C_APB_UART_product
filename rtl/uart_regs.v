@@ -1,5 +1,6 @@
 // APB4 register block: address decode, pslverr (E1-E5), the 7 registers, RX flags, irq, rts_n, soft reset.
-// prdata and pslverr are combinational; irq and rts_n are registered (one cycle behind their sources).
+// prdata and pslverr are combinational; irq is registered (one cycle behind its sources);
+// rts_n is registered from the next values of rx_dis and rx_done, so it changes on the same edge as they do.
 module uart_regs
   (input pclk, input presetn,
    input psel, input penable, input pwrite, input [11:0] paddr, input [3:0] pstrb, input [31:0] pwdata,
@@ -42,7 +43,8 @@ module uart_regs
 
   wire e1 = ~addr_ok;
   wire e2 = pwrite & (sel_rxdata | sel_stat);
-  wire e3 = pwrite & ~tx_done & ((sel_txdata & (|pstrb)) | (start_req & ~soft_rst_req));
+  // TXDATA holds only tx_data[7:0] in lane 0; lanes 1-3 are rfu, so only pstrb[0] can be an E3 (spec 1.2, SI-04)
+  wire e3 = pwrite & ~tx_done & ((sel_txdata & pstrb[0]) | (start_req & ~soft_rst_req));
   wire e4 = pwrite & busy & ((sel_cfg & pstrb[0]) | (sel_baud & (|pstrb[1:0])));
   wire e5 = pwrite & sel_baud & (baud_d[11:0] == 12'd0);
 
@@ -52,7 +54,7 @@ module uart_regs
   wire err_any     = perr_q | ferr_q | ovr_q;
   wire [7:0] stat  = {ovr_q, ferr_q, cfg_q[6], cfg_q[5], rx_busy, perr_q, rx_done_q, tx_done};
 
-  wire unused = &{1'b0, pwdata[31:16]};
+  wire unused = &{1'b0, pwdata[31:16], pstrb[3:2]};
 
   assign pready      = 1'b1;
   assign pslverr = access & presetn & (e1 | e2 | e3 | e4 | e5);
@@ -103,7 +105,11 @@ module uart_regs
       srst_q    <= 1'b0;
     end else begin
       srst_q  <= soft_rst_wr;
-      rts_n_q <= cfg_q[6] | rx_done_q | srst_q | soft_rst_wr;
+      // next values of rx_dis and rx_done, so rts_n changes on the same edge as STAT (spec 6.4, ap_rts_eq);
+      // a soft-reset write or srst_q forces 1 and also clears both, so their clear branch can be left out here
+      rts_n_q <= soft_rst_wr | srst_q
+               | ((wr & sel_cfg & pstrb[0]) ? pwdata[6] : cfg_q[6])
+               | rx_valid | (rx_done_q & ~rd_rx);
       irq_q   <= (ier_q[0] & tx_done) | (ier_q[1] & rx_done_q) | (ier_q[2] & err_any);
       // srst_q also clears: uart_rx may still raise rx_valid in the cycle before it sees srst
       if (soft_rst_wr | srst_q) begin

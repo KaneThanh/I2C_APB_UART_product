@@ -26,3 +26,7 @@ pub_hid_tb/run_*/
 # STA skills
 docs/sta/skills/
 apb-uart-sta-layout-sinh-vien_2026-11-20/
+# Báo cáo PPA và handoff cục bộ, không commit
+ppa_handoff/
+# Output sinh ra của flow (synth/STA/LEC, gồm mutant_nl.v của phép thử LEC âm)
+flow_sta_layout/out/
