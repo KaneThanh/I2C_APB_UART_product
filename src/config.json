@@ -1,5 +1,5 @@
 {
-  "//": "src/config.json for the Tiny Tapeout repository. make tt_export copies it and rtl/*.v into $(TT_REPO)/src.",
+  "//": "Tiny Tapeout config (this repository follows ttsky-verilog-template). tt_tool and the gds action read it from src/.",
   "//": "Base: ttsky-verilog-template src/config.json, every key kept with its value except CLOCK_PERIOD.",
   "//": "DESIGN_NAME, VERILOG_FILES and DIE_AREA come from info.yaml through tt_tool.",
 

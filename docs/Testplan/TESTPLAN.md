@@ -1254,7 +1254,7 @@ Cột "Quan sát qua" cho biết thuộc tính gắn ở mức nào. Thuộc tí
 
 ## 5.6 Coverage
 
-**5.6.1 Code coverage.** Công cụ: Questa `vcover`, gộp kết quả của mọi test trong regression. Phạm vi: mọi module trong `rtl/` (cả `spi2apb` và wrapper).
+**5.6.1 Code coverage.** Công cụ: Questa `vcover`, gộp kết quả của mọi test trong regression. Phạm vi: mọi module trong `src/` (cả `spi2apb` và wrapper).
 
 | Loại | Ngưỡng | Nguồn |
 |---|---|---|

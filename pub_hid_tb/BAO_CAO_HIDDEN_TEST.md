@@ -7,7 +7,7 @@
 | Ngày chạy | 2026-11-28 |
 | Simulator | Questa Altera Starter FPGA Edition 2025.2 (25.1std), license `SW-QUESTA` |
 | Tuỳ chọn | `-nocvg` (không có functional coverage), seed 1 |
-| RTL | 9 tệp trong `APB_UART_Git/i2c-apb-uart/rtl/` |
+| RTL | 9 tệp trong `APB_UART_Git/i2c-apb-uart/src/` |
 | Bộ test | `pub_hid_tb/` trong repo `i2c-apb-uart` (copy `public-tests/` của thầy, bản 2026-11-20), `files_hidden.f` |
 | CSV kết quả | `pub_hid_tb/reports/2026-11-28_hidden_seed1_q25_summary.csv` |
 
@@ -32,9 +32,9 @@ Bộ public (20 test P) cùng môi trường: 20/20 PASS.
 
 Nguyên nhân là đối chiếu dòng `ERR` với 3 lỗi RTL dưới đây. Chưa sửa RTL để chạy lại xác nhận.
 
-1. **`rts_n` trễ `rx_done` 1 chu kỳ** (spec 6.4, assertion `ap_rts_eq`): `rtl/uart_regs.v:106` `rts_n_q <= cfg_q[6] | rx_done_q | srst_q | soft_rst_wr;` dùng `rx_done_q` của chu kỳ trước. Hướng sửa: tính `rts_n_q` từ giá trị kế tiếp của `rx_done_q` và `cfg_q[6]`.
-2. **1 chu kỳ `rx_busy = 0` và `rx_done = 0` cuối khung nhận** (SI-08): `rtl/uart_rx.v:118` hạ `busy_q` cùng sườn phát xung `valid_q`, còn `rx_done_q` lên ở sườn sau. Hướng sửa: giữ `busy_q` thêm một chu kỳ.
-3. **E3 khi ghi TXDATA với `pstrb[0] = 0`** (spec 5.2, SI-04): `rtl/uart_regs.v:45` `(sel_txdata & (|pstrb))`. Đặc tả 1.1 trong workspace ghi E3 khi `pstrb ≠ 0`; khung test theo đặc tả 1.2 chỉ báo E3 khi `pstrb[0] = 1`. Hướng sửa nếu theo 1.2: `(sel_txdata & pstrb[0])`.
+1. **`rts_n` trễ `rx_done` 1 chu kỳ** (spec 6.4, assertion `ap_rts_eq`): `src/uart_regs.v:106` `rts_n_q <= cfg_q[6] | rx_done_q | srst_q | soft_rst_wr;` dùng `rx_done_q` của chu kỳ trước. Hướng sửa: tính `rts_n_q` từ giá trị kế tiếp của `rx_done_q` và `cfg_q[6]`.
+2. **1 chu kỳ `rx_busy = 0` và `rx_done = 0` cuối khung nhận** (SI-08): `src/uart_rx.v:118` hạ `busy_q` cùng sườn phát xung `valid_q`, còn `rx_done_q` lên ở sườn sau. Hướng sửa: giữ `busy_q` thêm một chu kỳ.
+3. **E3 khi ghi TXDATA với `pstrb[0] = 0`** (spec 5.2, SI-04): `src/uart_regs.v:45` `(sel_txdata & (|pstrb))`. Đặc tả 1.1 trong workspace ghi E3 khi `pstrb ≠ 0`; khung test theo đặc tả 1.2 chỉ báo E3 khi `pstrb[0] = 1`. Hướng sửa nếu theo 1.2: `(sel_txdata & pstrb[0])`.
 
 | Test | checks | errors | Dòng ERR (mỗi dạng một dòng) | Nguyên nhân |
 |---|---|---|---|---|

@@ -36,7 +36,7 @@ Runner tạo thư mục `run-*` chứa log và UCDB. Dùng `--out-dir` để ch�
 
 ## Kết quả regression và lỗi RTL đã phát hiện
 
-Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `rtl/`, dùng QuestaSim 10.7c, seed 1. Kết quả: **85/86 PASS**. Ca FAIL duy nhất là **T-1.2.2**, do lỗi RTL. Testbench không sai và không cần sửa.
+Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `src/`, dùng QuestaSim 10.7c, seed 1. Kết quả: **85/86 PASS**. Ca FAIL duy nhất là **T-1.2.2**, do lỗi RTL. Testbench không sai và không cần sửa.
 
 ### T-1.2.2: `pslverr` không về 0 khi reset giữa pha access
 
@@ -53,10 +53,10 @@ Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `rtl/`, dùng Qu
 
 **Kết quả đo.** Sau khi `presetn` xuống: `tx = 1`, `rts_n = 1`, `irq = 0`, `pready = 1` đều đúng. Riêng **`pslverr = 1`**, sai so với kỳ vọng 0.
 
-**Nguyên nhân.** Trong `rtl/uart_regs.v`, `pslverr` là tổ hợp thuần của các tín hiệu APB đầu vào và không phụ thuộc `presetn`:
+**Nguyên nhân.** Trong `src/uart_regs.v`, `pslverr` là tổ hợp thuần của các tín hiệu APB đầu vào và không phụ thuộc `presetn`:
 
 ```verilog
-// rtl/uart_regs.v
+// src/uart_regs.v
 26:  wire       access     = psel & penable;
 28:  wire       addr_ok    = (paddr[11:5] == 7'd0) & (paddr[1:0] == 2'd0) & (idx != 3'd7);
 43:  wire e1 = ~addr_ok;
@@ -68,7 +68,7 @@ Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `rtl/`, dùng Qu
 - Các flip-flop trong khối về reset đúng. `pslverr` không qua flip-flop nào, nên `presetn = 0` không tác động lên nó. Kết quả: `pslverr = access & e1 = 1` trong suốt thời gian reset.
 - `apb_uart.v` và `apb_uart_core.v` nối thẳng `pslverr` của `uart_regs` ra cổng top, không chặn thêm.
 
-**Cách sửa** (trong thiết kế, dòng 58 của `rtl/uart_regs.v`). Thêm điều kiện `presetn` để `pslverr` bằng 0 khi reset:
+**Cách sửa** (trong thiết kế, dòng 58 của `src/uart_regs.v`). Thêm điều kiện `presetn` để `pslverr` bằng 0 khi reset:
 
 ```verilog
 assign pslverr     = access & presetn & (e1 | e2 | e3 | e4 | e5);

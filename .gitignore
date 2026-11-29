@@ -30,3 +30,15 @@ apb-uart-sta-layout-sinh-vien_2026-11-20/
 ppa_handoff/
 # Output sinh ra của flow (synth/STA/LEC, gồm mutant_nl.v của phép thử LEC âm)
 flow_sta_layout/out/
+# Tiny Tapeout (ttsky-verilog-template); runs/ is already ignored above
+tt/
+tt_submission/
+src/user_config.json
+src/config_merged.json
+test/sim_build/
+test/__pycache__/
+test/results.xml
+test/gate_level_netlist.v
+*.fst.hier
+.venv-tt/
+CLAUDE.md

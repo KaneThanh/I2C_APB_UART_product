@@ -1,6 +1,6 @@
 # Implementation flow: synthesis to sign-off
 
-This folder takes `rtl/` to a signed-off Tiny Tapeout layout. The flow follows the rules in
+This folder takes `src/` to a signed-off Tiny Tapeout layout. The flow follows the rules in
 [docs/sta/STA_toi_uu_DC_ICC.md](../docs/sta/STA_toi_uu_DC_ICC.md); section 6 lists where each rule is applied.
 
 `synth/synth.tcl`, `sta/sta.tcl` and `constraints/tt_wrapper.sdc` are copies of the student kit
@@ -30,11 +30,28 @@ make synth LIB_tt=<dir>/sky130_fd_sc_hd__tt_025C_1v80.lib DU_FILES="<dir>/no_syn
 find / -name 'sky130_fd_sc_hd__tt_025C_1v80.lib' -o -name 'drc_exclude.cells' 2>/dev/null
 ```
 
-Harden needs a separate checkout of your Tiny Tapeout repository. It holds `info.yaml`, `src/`, and `tt/` (tt-support-tools):
+The repository root is the Tiny Tapeout project (layout of `ttsky-verilog-template`: `info.yaml`, `src/`, `test/`, `docs/info.md`, `.github/workflows/`). A local harden also needs tt-support-tools in `tt/` (ignored by git):
 
 ```bash
-git clone -b ttsky26e https://github.com/TinyTapeout/tt-support-tools <TT_REPO>/tt
+git clone https://github.com/TinyTapeout/tt-support-tools ../tt   # branch main, as the gds action uses
 ```
+
+`tt_tool.py` runs `python -m librelane`, so its Python packages must sit next to the LibreLane of the nix-shell. Create `.venv-tt/` (ignored by git) once, inside the nix-shell, from the repository root:
+
+```bash
+python -m venv --system-site-packages .venv-tt     # keeps librelane, klayout, numpy of the nix-shell
+. .venv-tt/bin/activate
+pip install gitpython chevron python-frontmatter mistune gdstk cairosvg matplotlib configupdater yowasp-yosys
+```
+
+Do not install all of `tt/requirements.txt`: it pins `numpy` and `klayout` over the nix-shell versions. `cairosvg` needs a `libcairo.so.2` built against the glibc of the nix-shell (2.40). The system library and the one from the current `nixpkgs` (glibc 2.43 and later) fail to load. Find a matching build and add it to the venv:
+
+```bash
+for d in /nix/store/*-cairo-*/lib; do [ -e $d/libcairo.so.2 ] && echo "$d $(strings $d/libcairo.so.2 | grep -o 'glibc-[0-9.-]*' | head -1)"; done
+echo 'export LD_LIBRARY_PATH=<dir with glibc-2.40>:$LD_LIBRARY_PATH' >> .venv-tt/bin/activate
+```
+
+`make harden` activates `.venv-tt` itself (`TT_VENV` overrides the path).
 
 All commands below run in `flow_sta_layout/`. `TOP` defaults to `tt_um_hust_apb_uart`. Add `TOP=apb_uart` for the plain APB top: it is checked with STA, LEC and GLS but is not taped out.
 
@@ -48,25 +65,25 @@ Run the steps in this order. Each step must be clean before the next (rule: neve
 | 2 | `make synth` | no error | `out/<TOP>/synth/<TOP>.stat.txt` |
 | 3 | `make sta_all` | `setup_ws ≥ 0` at ss | `out/<TOP>/sta/pre_ss/summary.txt` |
 | 4 | `make lec_syn` | `LEC PASS` | `out/<TOP>/lec/syn/eqy.log` |
-| 5 | `make harden TT_REPO=<dir>` | LibreLane finishes, no timing checker error | `<TT_REPO>/runs/wokwi/final/metrics.json` |
-| 6 | `make sta_post TT_REPO=<dir>` | setup WS ≥ 0 at ss/max, hold WS ≥ 0 at ff/min, `drv.rpt` empty | `out/<TOP>/sta/post_*/summary.rpt` |
-| 7 | `make lec_pnr TT_REPO=<dir>` | `LEC PASS` | `out/<TOP>/lec/pnr/eqy.log` |
+| 5 | `make harden` | LibreLane finishes, no timing checker error | `../runs/wokwi/final/metrics.json` |
+| 6 | `make sta_post` | setup WS ≥ 0 at ss/max, hold WS ≥ 0 at ff/min, `drv.rpt` empty | `out/<TOP>/sta/post_*/summary.rpt` |
+| 7 | `make lec_pnr` | `LEC PASS` | `out/<TOP>/lec/pnr/eqy.log` |
 | 8 | `make gls ...` | all tests `PASS`, SDF annotated | `build/gls/<corner>/sim.log` |
-| 9 | `make metrics TT_REPO=<dir>` | `Mọi tiêu chí bắt buộc: PASS` | `out/<TOP>/metrics.md` |
+| 9 | `make metrics` | `Mọi tiêu chí bắt buộc: PASS` | `out/<TOP>/metrics.md` |
 
-`make all` runs `make lint`, synth, sta_all and lec_syn. `make signoff TT_REPO=<dir>` runs steps 6, 7 and 9.
+`make all` runs `make lint`, synth, sta_all and lec_syn. `make signoff` runs steps 6, 7 and 9.
 
 ### Step notes
 
 - **Step 1.** `scripts/lint.sh` (repository root) also runs the Yosys `proc` latch check (REQ-RTL-03).
 - **Step 2.** The netlist is for STA, LEC and early GLS only, because LibreLane synthesises again.
 - **Step 3.** Before layout the clock is ideal and wires have no RC. If setup fails here, the RTL or the SDC is wrong: do not go to layout (zero-interconnect sanity check). Design-rule violations in `checks.rpt` are expected here, because reset and clock nets are not buffered yet. The resizer fixes them in layout.
-- **Step 5.** `harden` first runs `tt_export`: it copies `rtl/*.v` and `librelane_tt/config.json` into `<TT_REPO>/src/`. Check that `info.yaml` lists the same source files. To harden on GitHub instead, run `make tt_export TT_REPO=<dir>`, commit `src/`, push, and download the `gds` artifact into `<TT_REPO>/runs/wokwi`.
+- **Step 5.** `harden` runs `tt_tool.py` in the repository root on `src/config.json` and the `source_files` of `info.yaml`. On GitHub the `gds` workflow does the same on every push; download its `gds` artifact into `../runs/wokwi` to sign off that run.
 - **Step 6.** This cross-checks LibreLane's own 9-corner STA, with full path reports. With SPEF, `sta_post.tcl` switches the clock to propagated. Read `recrem.rpt` for the reset and `cs_to_miso.rpt` for the combinational SPI path.
 - **Step 8.** The testbench comes from verification:
 
 ```bash
-make gls GLS_CORNER=ss TB_TOP=tb_top TB_DUT=/tb_top/dut TB_FILES="..." TT_REPO=<dir>
+make gls GLS_CORNER=ss TB_TOP=tb_top TB_DUT=/tb_top/dut TB_FILES="..."
 ```
 
 - **apb_uart layout** (for GLS only): run `make harden_apb`, then add `TOP=apb_uart` to steps 6–9. `RUN` defaults to the newest `librelane_apb_uart/runs/*`.

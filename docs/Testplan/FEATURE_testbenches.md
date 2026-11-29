@@ -11,7 +11,7 @@ Nguồn triển khai là [TESTPLAN.md](TESTPLAN.md), đặc biệt Phần 1–3 
 | Rà soát 2026-11-17 | Đối chiếu ca với TESTPLAN.md, sửa 4 chỗ yếu hơn testplan: ngưỡng CTS 59 → 80 ns (H-16, T-2.9.3.1); H-19 kiểm `tx=1` liên tục sau soft reset giữa khung; T-1.2.2 đặt đủ điều kiện đầu (CFG 0x1B, IER 0x07, `rx_done=1`, `irq=1`, TX giữa khung); C-04 thêm TX đang phát; T-1.1.1.5 đưa CFG về 0x03 và TXDATA 0x41. Biên dịch lại 91 file: 0 lỗi, 0 cảnh báo. Chưa chạy trên RTL đích. |
 | Đưa vào repo thiết kế 2026-11-17 | Copy vào `APB_UART_Git/i2c-apb-uart/tb/` (`common/`, `unit/`, `cases/`, `run.py`, `README.md`) và `docs/Testplan/FEATURE_testbenches.md`; thêm `tb/run-*/` vào `.gitignore`. `run.py` sửa để chạy được cả bố cục phẳng (`testbenches/`) lẫn bố cục repo. Repo có đủ 9 file RTL: biên dịch 91 file testbench cùng RTL không lỗi; H-01, H-02, H-20 PASS trên RTL thật. Chưa chạy đủ 86 ca. Dòng "Mô phỏng RTL mục tiêu" bên dưới là trạng thái cũ. |
 | Regression 86 ca trên RTL thật 2026-11-17 | `tb/run.py` với 9 file RTL của `i2c-apb-uart/rtl`, QuestaSim 10.7c, seed 1: **85/86 PASS**. FAIL: T-1.2.2 (xem dưới). `regression.ucdb` gộp có độ phủ code theo file 89,29 % (số lọc của vcover); chưa tách statement/branch của RTL để so ngưỡng 90 %. |
-| Sửa lỗi T-1.2.2 và chạy lại 2026-11-21 | `rtl/uart_regs.v:58` thêm `& presetn` vào `pslverr`. Regression 86 ca, QuestaSim 10.7c, seed 1: **86/86 PASS**. 20 test P của khung chấm `apb-uart-sinh-vien` PASS với seed 1, 7, 2026. |
+| Sửa lỗi T-1.2.2 và chạy lại 2026-11-21 | `src/uart_regs.v:58` thêm `& presetn` vào `pslverr`. Regression 86 ca, QuestaSim 10.7c, seed 1: **86/86 PASS**. 20 test P của khung chấm `apb-uart-sinh-vien` PASS với seed 1, 7, 2026. |
 | Bộ test đội D trên khung của thầy 2026-11-28 | Bộ H mã hoá (`apb-uart-sinh-vien/public-tests/hidden-enc/tests_pkg.svp`) không chạy được: QuestaSim 10.7c lỗi cú pháp vùng protected, 2024.3 Intel Starter thiếu licence `intelqsimstarter`. Đã viết 108 test tương đương `D1.01`–`D7.04` (G1–G7: 12/10/30/36/8/8/4) trong `doi-tests/` (bản sao khung của thầy, xem `doi-tests/README.md`). QuestaSim 10.7c seed 1: **99/108 PASS**; stub rỗng: 38/38 test G1, G2, G5, G6 FAIL. 9 FAIL do 3 lỗi RTL mới (mục dưới). |
 | Mô phỏng RTL mục tiêu | Chưa chạy được. RTL tại `D:/APB_UART/APB_UART/sources/rtl` thiếu `apb_uart`, `apb_uart_core` và `tt_um_hust_apb_uart`. Elaborate H-01, H-20 và C-12 báo thiếu đúng các module này. |
 | Hoàn thiện Phần 5 | Còn các mục dưới đây. Chưa có kết luận đạt tiêu chí nghiệm thu hoặc đạt độ phủ trên DUT. |
@@ -23,14 +23,14 @@ Nguồn triển khai là [TESTPLAN.md](TESTPLAN.md), đặc biệt Phần 1–3 
 - T-2.10.3.2 kiểm trùng sườn tại cổng unit `uart_regs`: lái `rx_valid` cùng access đọc RXDATA. Các bước còn lại chạy ở mức khối với khung UART thật. Phần quét lệch −3…+3 tại lõi còn thiếu.
 - Workspace hiện tại không có metadata Git. Toàn bộ file mới nằm trong `testbenches/` và hồ sơ tiến độ này nằm trong `docs/`.
 
-## Lỗi RTL phát hiện (không sửa trong `rtl/`)
+## Lỗi RTL phát hiện (không sửa trong `src/`)
 
-- **T-1.2.2** (REQ-IO-02, Spec ID 1.2.2 / 2.6.1): hạ `presetn=0` giữa pha access của lệnh ghi lỗi (`W 020`, `psel=penable=1`) thì `pslverr` vẫn bằng 1, mong đợi 0. `rtl/uart_regs.v:58`: `assign pslverr = access & (e1 | e2 | e3 | e4 | e5);` với `access = psel & penable` (dòng 26), không có điều kiện `presetn`. Thêm `& presetn` vào `pslverr` là đủ. Các output khác (`tx`, `rts_n`, `irq`, `pready`) về giá trị reset đúng.
+- **T-1.2.2** (REQ-IO-02, Spec ID 1.2.2 / 2.6.1): hạ `presetn=0` giữa pha access của lệnh ghi lỗi (`W 020`, `psel=penable=1`) thì `pslverr` vẫn bằng 1, mong đợi 0. `src/uart_regs.v:58`: `assign pslverr = access & (e1 | e2 | e3 | e4 | e5);` với `access = psel & penable` (dòng 26), không có điều kiện `presetn`. Thêm `& presetn` vào `pslverr` là đủ. Các output khác (`tx`, `rts_n`, `irq`, `pready`) về giá trị reset đúng.
 - **Đã sửa 2026-11-21:** dòng 58 thành `assign pslverr = access & presetn & (e1 | e2 | e3 | e4 | e5);`; T-1.2.2 PASS, regression 86/86 PASS.
 - **Cập nhật 2026-11-28:** bộ H mã hoá chạy được trên Questa FSE 25.1 (`-nocvg`): 97/108 PASS, public 20/20. Bộ chạy ở `pub_hid_tb/` trong repo, báo cáo `BAO_CAO_HIDDEN_TEST.md`. Đã xoá `tb_doi/` khỏi repo; các mã D dưới đây chỉ còn trong `doi-tests/` của workspace.
-- **`rts_n` trễ `rx_done` 1 chu kỳ** (spec 6.4, `ap_rts_eq` của khung thầy; D4.19, D4.31, D4.35, D5.06, D5.07, D7.01, D7.03, D7.04): `rtl/uart_regs.v:106` `rts_n_q <= cfg_q[6] | rx_done_q | ...` dùng `rx_done_q` cũ. Sửa: tính từ giá trị kế tiếp của `rx_done_q`, `cfg_q[6]`. Chưa sửa.
-- **1 chu kỳ `rx_busy = 0`, `rx_done = 0` cuối khung nhận** (SI-08; D4.31): `rtl/uart_rx.v:118` hạ `busy_q` cùng sườn `valid_q`, `rx_done_q` lên sườn sau. Sửa: giữ `busy_q` thêm một chu kỳ. Chưa sửa.
-- **E3 khi ghi TXDATA với `pstrb[0] = 0`** (spec 5.2; D2.04): `rtl/uart_regs.v:45` dùng `|pstrb`; khung thầy (spec 1.2, SI-04) chỉ báo khi `pstrb[0] = 1`. Spec 1.1 trong workspace ghi `pstrb ≠ 0`: cần chốt theo bản 1.2. Chưa sửa.
+- **`rts_n` trễ `rx_done` 1 chu kỳ** (spec 6.4, `ap_rts_eq` của khung thầy; D4.19, D4.31, D4.35, D5.06, D5.07, D7.01, D7.03, D7.04): `src/uart_regs.v:106` `rts_n_q <= cfg_q[6] | rx_done_q | ...` dùng `rx_done_q` cũ. Sửa: tính từ giá trị kế tiếp của `rx_done_q`, `cfg_q[6]`. Chưa sửa.
+- **1 chu kỳ `rx_busy = 0`, `rx_done = 0` cuối khung nhận** (SI-08; D4.31): `src/uart_rx.v:118` hạ `busy_q` cùng sườn `valid_q`, `rx_done_q` lên sườn sau. Sửa: giữ `busy_q` thêm một chu kỳ. Chưa sửa.
+- **E3 khi ghi TXDATA với `pstrb[0] = 0`** (spec 5.2; D2.04): `src/uart_regs.v:45` dùng `|pstrb`; khung thầy (spec 1.2, SI-04) chỉ báo khi `pstrb[0] = 1`. Spec 1.1 trong workspace ghi `pstrb ≠ 0`: cần chốt theo bản 1.2. Chưa sửa.
 
 ## Còn mở
 

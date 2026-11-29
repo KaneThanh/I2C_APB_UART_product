@@ -10,8 +10,7 @@
 #   make sta          [TOP=...] [CORNER=ss]     pre-layout STA, ideal clock -> out/<TOP>/sta/pre_<CORNER>/
 #   make sta_all      [TOP=...]                 pre-layout STA at tt, ss, ff
 #   make lec_syn      [TOP=...]                 eqy: RTL == Yosys netlist
-#   make tt_export    TT_REPO=<dir>             copy RTL and config.json into <dir>/src
-#   make harden       TT_REPO=<dir>             LibreLane through tt_tool (as in GitHub Actions)
+#   make harden                                 LibreLane through tt_tool (as in GitHub Actions)
 #   make harden_apb                             LibreLane on apb_uart alone (GLS netlist only)
 #   make sta_post     [TOP=...] [RUN=...]       post-layout STA: ss+max SPEF, tt+nom, ff+min SPEF
 #   make lec_pnr      [TOP=...] [RUN=...]       eqy: RTL == layout netlist
@@ -41,9 +40,9 @@ VERILATOR ?= verilator
 LIBRELANE ?= librelane
 
 # ---- design --------------------------------------------------------------------------------------
-CORE_SRC  := $(addprefix $(ROOT)/rtl/,sync_2ff.v baud_gen.v uart_tx.v uart_rx.v uart_regs.v apb_uart_core.v)
-APB_SRC   := $(CORE_SRC) $(ROOT)/rtl/apb_uart.v
-TT_SRC    := $(CORE_SRC) $(ROOT)/rtl/spi2apb.v $(ROOT)/rtl/tt_um_hust_apb_uart.v
+CORE_SRC  := $(addprefix $(ROOT)/src/,sync_2ff.v baud_gen.v uart_tx.v uart_rx.v uart_regs.v apb_uart_core.v)
+APB_SRC   := $(CORE_SRC) $(ROOT)/src/apb_uart.v
+TT_SRC    := $(CORE_SRC) $(ROOT)/src/spi2apb.v $(ROOT)/src/tt_um_hust_apb_uart.v
 
 TOP       ?= tt_um_hust_apb_uart
 ifeq ($(TOP),apb_uart)
@@ -53,7 +52,8 @@ RUN       ?= $(lastword $(sort $(wildcard librelane_apb_uart/runs/*)))
 else
 SRCS      := $(TT_SRC)
 SDC       := constraints/tt_wrapper.sdc
-TT_REPO   ?= $(ROOT)/../tt_repo
+TT_REPO   ?= $(ROOT)
+TT_VENV   ?= $(ROOT)/.venv-tt
 RUN       ?= $(TT_REPO)/runs/wokwi
 endif
 CORNER    ?= ss
@@ -66,7 +66,7 @@ SPEF_DIR  = $(RUN)/final/spef
 
 export PDK_ROOT PDK
 
-.PHONY: help all lint synth sta sta_all lec_syn tt_export harden harden_apb \
+.PHONY: help all lint synth sta sta_all lec_syn harden harden_apb \
         sta_post lec_pnr gls metrics signoff clean
 
 help:
@@ -112,15 +112,11 @@ lec_syn:
 	bash lec/run_eqy.sh $(TOP) $(NL) $(O)/lec/syn $(SRCS)
 
 # ---- 5. layout -------------------------------------------------------------------------------
-# The TT repository (info.yaml, src/, tt/ = tt-support-tools) is a separate checkout.
-tt_export:
-	@test -f $(TT_REPO)/info.yaml || { echo "TT_REPO=$(TT_REPO) has no info.yaml"; exit 2; }
-	cp $(TT_SRC) $(TT_REPO)/src/
-	cp librelane_tt/config.json $(TT_REPO)/src/
-	@echo "copied; check info.yaml source_files lists: $(notdir $(TT_SRC))"
-
-harden: tt_export
-	cd $(TT_REPO) && ./tt/tt_tool.py --create-user-config && ./tt/tt_tool.py --harden --no-docker
+# The repository root is the TT project (info.yaml, src/); tt/ = tt-support-tools, cloned locally, not committed.
+harden:
+	@test -x $(TT_REPO)/tt/tt_tool.py || { echo "missing $(TT_REPO)/tt: clone tt-support-tools there (README.md)"; exit 2; }
+	@test -f $(TT_VENV)/bin/activate || { echo "missing $(TT_VENV): create the tt_tool venv (README.md)"; exit 2; }
+	cd $(TT_REPO) && . $(TT_VENV)/bin/activate && ./tt/tt_tool.py --create-user-config && ./tt/tt_tool.py --harden --no-docker
 
 harden_apb:
 	$(LIBRELANE) --pdk-root $(PDK_ROOT) librelane_apb_uart/config.json

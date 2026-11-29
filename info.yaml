@@ -1,0 +1,63 @@
+# Tiny Tapeout project information
+project:
+  title:        "HUST APB UART"      # Project title
+  author:       "Lương Xuân Thanh, Lương Sơn Tùng, Nguyễn Minh Nhật"      # Your name
+  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  description:  "Full-duplex UART with rts_n/cts_n flow control, registers reached over SPI (spi2apb)"      # One line description of what your project does
+  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  clock_hz:     25000000       # Clock frequency in Hz (or 0 if not applicable)
+
+  # How many tiles your design occupies? A single tile is about 167x108 uM.
+  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_hust_apb_uart"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "sync_2ff.v"
+    - "baud_gen.v"
+    - "uart_tx.v"
+    - "uart_rx.v"
+    - "uart_regs.v"
+    - "apb_uart_core.v"
+    - "spi2apb.v"
+    - "tt_um_hust_apb_uart.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "rx"
+  ui[1]: "cts_n"
+  ui[2]: "spi_cs_n"
+  ui[3]: "spi_sclk"
+  ui[4]: "spi_mosi"
+  ui[5]: "scan_en (spare)"
+  ui[6]: "scan_in (spare)"
+  ui[7]: "test_mode (spare)"
+
+  # Outputs
+  uo[0]: "tx"
+  uo[1]: "rts_n"
+  uo[2]: "spi_miso"
+  uo[3]: "tx_done"
+  uo[4]: "rx_done"
+  uo[5]: "parity_err"
+  uo[6]: "irq"
+  uo[7]: "scan_out (spare)"
+
+  # Bidirectional pins
+  uio[0]: ""
+  uio[1]: ""
+  uio[2]: ""
+  uio[3]: ""
+  uio[4]: ""
+  uio[5]: ""
+  uio[6]: ""
+  uio[7]: ""
+
+# Do not change!
+yaml_version: 6
