@@ -36,6 +36,22 @@ Runner tạo thư mục `run-*` chứa log và UCDB. Dùng `--out-dir` để ch�
 
 ## Kết quả regression và lỗi RTL đã phát hiện
 
+### Regression ngày 2026-11-29 (RTL commit `2fb7215`)
+
+QuestaSim 10.7c, seed 1: **80/86 PASS**.
+
+FAIL: H-03, H-04, T-2.8.1.1, T-2.8.2.1, T-2.8.2.2, C-02. Cả 6 ca dùng fixture `baud_env.sv` và dừng ở bước gắn DUT, chưa mô phỏng:
+
+```text
+(vopt-2912) Port 'presetn' not found in module 'baud_gen' (2nd connection).
+```
+
+RTL đã bỏ cổng `presetn` của `baud_gen` (`rtl/baud_gen.v`), còn `TB_GUIDE.md` và `baud_env.sv` vẫn khai báo cổng này. Chạy thử trên bản copy `tb/` đã bỏ `.presetn(presetn)` trong `baud_env.sv`: 6/6 PASS. Fixture trong repo **chưa sửa**, chờ chốt giao diện `baud_gen`.
+
+Độ phủ code gộp theo file của lần chạy 80 ca (`vcover`, gồm cả testbench): 88,93 %. Số này thiếu 6 ca trên và chưa tách riêng RTL nên không dùng để kết luận ngưỡng 90 %.
+
+### Regression trước đó (2026-11-17, 2026-11-21)
+
 Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `rtl/`, dùng QuestaSim 10.7c, seed 1. Kết quả: **85/86 PASS**. Ca FAIL duy nhất là **T-1.2.2**, do lỗi RTL. Testbench không sai và không cần sửa.
 
 ### T-1.2.2: `pslverr` không về 0 khi reset giữa pha access
