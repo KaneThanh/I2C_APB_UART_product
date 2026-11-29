@@ -21,11 +21,13 @@ bash regress_win.sh hidden 7 run_s7 # seed 7, kết quả ở run_s7/
 
 RTL mặc định là `../rtl/*.v`. Linux có Questa và make: xem `README.md`.
 
-## Kết quả 2026-11-28 (seed 1)
+## Kết quả 2026-11-29 (seed 1, RTL commit `2fb7215`)
 
 | Suite | PASS | CSV |
 |---|---|---|
-| public | 20/20 | `reports/2026-11-28_public_seed1_q25_summary.csv` |
-| hidden | 97/108 | `reports/2026-11-28_hidden_seed1_q25_summary.csv` |
+| public | 20/20 | `reports/2026-11-29_public_seed1_q25_summary.csv` |
+| hidden | 108/108 | `reports/2026-11-29_hidden_seed1_q25_summary.csv` |
 
-Chi tiết test và nguyên nhân FAIL: `../docs/Testplan/BAO_CAO_HIDDEN_TEST.md`.
+Chi tiết từng test, input/output quan sát: `BAO_CAO_HIDDEN_TEST.md`.
+
+Lần trước (2026-11-28, RTL commit `4281820`): public 20/20, hidden 97/108, CSV `reports/2026-11-28_*`.

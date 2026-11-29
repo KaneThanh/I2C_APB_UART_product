@@ -13,6 +13,7 @@ Nguồn triển khai là [TESTPLAN.md](TESTPLAN.md), đặc biệt Phần 1–3 
 | Regression 86 ca trên RTL thật 2026-11-17 | `tb/run.py` với 9 file RTL của `i2c-apb-uart/rtl`, QuestaSim 10.7c, seed 1: **85/86 PASS**. FAIL: T-1.2.2 (xem dưới). `regression.ucdb` gộp có độ phủ code theo file 89,29 % (số lọc của vcover); chưa tách statement/branch của RTL để so ngưỡng 90 %. |
 | Sửa lỗi T-1.2.2 và chạy lại 2026-11-21 | `src/uart_regs.v:58` thêm `& presetn` vào `pslverr`. Regression 86 ca, QuestaSim 10.7c, seed 1: **86/86 PASS**. 20 test P của khung chấm `apb-uart-sinh-vien` PASS với seed 1, 7, 2026. |
 | Bộ test đội D trên khung của thầy 2026-11-28 | Bộ H mã hoá (`apb-uart-sinh-vien/public-tests/hidden-enc/tests_pkg.svp`) không chạy được: QuestaSim 10.7c lỗi cú pháp vùng protected, 2024.3 Intel Starter thiếu licence `intelqsimstarter`. Đã viết 108 test tương đương `D1.01`–`D7.04` (G1–G7: 12/10/30/36/8/8/4) trong `doi-tests/` (bản sao khung của thầy, xem `doi-tests/README.md`). QuestaSim 10.7c seed 1: **99/108 PASS**; stub rỗng: 38/38 test G1, G2, G5, G6 FAIL. 9 FAIL do 3 lỗi RTL mới (mục dưới). |
+| Chạy lại toàn bộ 2026-11-29, RTL commit `2fb7215` | 86 ca (`tb/`, QuestaSim 10.7c, seed 1): **80/86 PASS**, 6 ca lỗi gắn DUT do fixture `baud_env.sv` nối cổng `presetn` đã bỏ khỏi `baud_gen` (bản copy đã sửa fixture: 6/6 PASS). `pub_hid_tb/` (Questa FSE 25.1, `-nocvg`, seed 1): public **20/20**, hidden **108/108 PASS**. |
 | Mô phỏng RTL mục tiêu | Chưa chạy được. RTL tại `D:/APB_UART/APB_UART/sources/rtl` thiếu `apb_uart`, `apb_uart_core` và `tt_um_hust_apb_uart`. Elaborate H-01, H-20 và C-12 báo thiếu đúng các module này. |
 | Hoàn thiện Phần 5 | Còn các mục dưới đây. Chưa có kết luận đạt tiêu chí nghiệm thu hoặc đạt độ phủ trên DUT. |
 
@@ -34,6 +35,7 @@ Nguồn triển khai là [TESTPLAN.md](TESTPLAN.md), đặc biệt Phần 1–3 
 
 ## Còn mở
 
+- Chốt giao diện `baud_gen`: RTL commit `2fb7215` bỏ cổng `presetn`, khác `TB_GUIDE.md`. Nếu giữ RTL mới thì sửa `baud_env.sv` (workspace và repo) và `TB_GUIDE.md`, rồi chạy lại 86 ca.
 - Hoàn thiện mô hình tham chiếu có theo dõi trạng thái và sự kiện dư cho toàn bộ kịch bản. Các checker hiện dự đoán khung UART từ cấu hình/stimulus, đối chiếu giao dịch APB/SPI, cờ và thời gian tại các điểm đặt trong từng ca.
 - Hoàn thiện A-06, A-07, A-08 và chứng minh độ kích hoạt của từng assertion. Một số thuộc tính thời gian hiện được kiểm trong từng testcase. H-01 đã nối theo tên và kiểm đầu ra reset, còn kiểm tự động hướng và độ rộng của toàn bộ cổng.
 - Bổ sung CG-04, CG-06…CG-09, CG-11 và CG-12. Hoàn thiện các bin còn thiếu của các nhóm hiện có, rồi kiểm độ phủ chức năng, statement/branch và ngưỡng được quy định trong Phần 5.
