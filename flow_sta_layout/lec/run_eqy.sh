@@ -22,7 +22,9 @@ TOP=$1; NL=$2; OUT=$3; shift 3
 RTL="$*"
 : "${PDK:=sky130A}"; : "${EQY:=eqy}"; : "${JOBS:=$(nproc)}"
 : "${PDK_ROOT:?chưa đặt PDK_ROOT}"
-: "${EQY_STICKY:=*pslverr *soft_rst_wr}"
+# *tx_done *uo_out: tx_done = (u_tx.state_q == IDLE) is combinational and drives uo_out[3]; without sticky,
+# eqy cuts it as a free input of the tx partition and sat reports a false difference (TT top, 29/11/2026).
+: "${EQY_STICKY:=*pslverr *soft_rst_wr *tx_done *uo_out}"
 SCL=$PDK_ROOT/$PDK/libs.ref/sky130_fd_sc_hd/verilog
 
 mkdir -p "$OUT"
@@ -34,6 +36,15 @@ RTLA=""; for f in $RTL; do RTLA="$RTLA $(readlink -f "$f")"; done
 PROC=$OUTA/formal_pdk.v
 eqy.formal_pdk_proc --output "$PROC" "$SCL/primitives.v" "$SCL/sky130_fd_sc_hd.v"
 
+# synth.tcl ghi tên phụ thành assign (một lưới nhiều tên); eqy cắt partition không
+# nhất quán giữa các tên đó và báo sai khác giả. So trên bản sao netlist đã bỏ tên
+# phụ, assign còn lại (ở cổng ra) thay bằng buffer. Netlist gốc giữ nguyên.
+NLC=$OUTA/gate_nl.v
+yosys -q -l "$OUTA/gate_nl.log" -p "read_verilog -sv -lib $PROC; read_verilog $NL;
+  hierarchy -check -top $TOP; splitnets; opt_clean -purge;
+  insbuf -buf sky130_fd_sc_hd__buf_2 A X;
+  select $TOP; write_verilog -noattr -noexpr -selected $NLC"
+
 STICKY_LINES=""
 for p in $EQY_STICKY; do STICKY_LINES="${STICKY_LINES}sticky $p
 "; done
@@ -43,7 +54,7 @@ cat > "$OUTA/$TOP.eqy" << EOF
 read_verilog -formal -sv $RTLA
 
 [gate]
-read_verilog -formal -sv $PROC $NL
+read_verilog -formal -sv $PROC $NLC
 
 [script]
 hierarchy -top $TOP
