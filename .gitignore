@@ -42,3 +42,8 @@ test/gate_level_netlist.v
 *.fst.hier
 .venv-tt/
 CLAUDE.md
+# Direct APB cocotb regression (*.fst and __pycache__/ covered above)
+test/apb_uart/results/
+test/apb_uart/sim_build/
+test/apb_uart/results.xml
+HANDOFF.md
