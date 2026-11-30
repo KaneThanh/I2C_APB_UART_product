@@ -69,7 +69,7 @@ def main():
     parser.add_argument("--compile-only", action="store_true", help="Chỉ chạy vlib và vlog.")
     parser.add_argument("--out-dir", type=Path, default=ROOT, help="Nơi tạo thư mục run-*.")
     parser.add_argument("--rtl", nargs="+", type=Path, default=[], help="Các file RTL/netlist.")
-    parser.add_argument("--case", nargs="+", metavar="ID", help="Mặc định chạy đủ 86 ID.")
+    parser.add_argument("--case", nargs="+", metavar="ID", help="Mặc định chạy mọi ID trong testplan.")
     parser.add_argument("--questa-bin", type=Path, help="Thư mục chứa vlib/vlog/vsim/vcover.")
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()

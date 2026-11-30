@@ -1019,12 +1019,28 @@ Precondition: `CFG=0x03`, BAUD=0x900D. Công thức: `rts_n = rx_dis \| rx_done`
 
 Pass criteria: `rts_n` khớp 4 tổ hợp: (0,0) → 0; (0,1) → 1; (1,0) → 1; (1,1) → 1.
 
+### C-16 Đo giới hạn lệch baud bộ thu
+Source: SPEC §9.2, §9.3 | Trace: REQ-RX-11, REQ-RX-12 | Spec ID: 2.10.4.1, 2.10.4.2 | Priority: 2 | Check: Scoreboard (trong ca)
+Precondition: `f_pclk` 25 MHz. Mỗi tốc độ trong 115200 (`BAUD=0x900D`), 230400 (`0xD006`), 460800 (`0x6003`), 921600 (`0xB001`), mỗi dạng trong 24 dạng khung (`CFG`). Bit của DUT `bit_DUT = (16·BAUD[11:0] + BAUD[15:12]) · 40 ns`; bên phát dùng `bit_DUT/(1 + δ)` (δ > 0: bên phát nhanh). Mỗi điểm δ: reset, ghi BAUD, CFG, phát 5 khung `0x00`, `0xFF`, `0x55`, `0x01` và 1 byte ngẫu nhiên theo seed (giữ nguyên trong một dạng khung), nghỉ ít nhất 2 bit sau mỗi khung, đọc `STAT`, `RXDATA` (chế độ khung rời; chế độ liền nhau ở bước 7). Điểm đạt khi cả 5 khung đúng byte (cắt theo số bit dữ liệu), `rx_done=1`, `parity_err=0`, `frame_err=0`, `overrun=0`.
+
+| Step | Input | Expected output |
+|---|---|---|
+| 1 | Self-check công thức §9.2 `(0,5 − 1/16)/(n − 0,5)`; với mỗi số bit dữ liệu và kiểu parity, tìm trong 4 byte cố định một byte có bit ngay trước stop bit bằng 0; 8E2, +2,0 %, chế độ liền nhau, đo khoảng nghỉ giữa các khung | n=12: 3,80 %; n=7: 6,73 %; mọi trường hợp đều có; khoảng nghỉ 0 ns |
+| 2 | 115200, 24 dạng, δ = +2,0 % và −2,0 % | Đạt ở cả 24 dạng (REQ-RX-11) |
+| 3 | δ = ±3,0 % | Ghi `pm3 = PASS/FAIL` (REQ-RX-12, cộng điểm) |
+| 4 | Chia đôi δ trong [2 %, 8 %] (hoặc [0 %, 2 %] nếu ±2 % không đạt) tới 0,05 %, riêng chiều + và − | In `lim+`, `lim−`: δ lớn nhất còn đạt (8,00 = chạm trần dò). Số đo của khung rời: stop bit cuối không bị kiểm khi bên phát nhanh, stop 2 không bị kiểm khi bên phát chậm, nên giới hạn khi khung nối liền (bước 7) thấp hơn. So với §9.2 chỉ để tham khảo, ca không kiểm (`ASSUMPTION`) |
+| 5 | Chạy lại δ = ±2,0 % sau khi dò | Đạt như bước 2 |
+| 6 | Lặp bước 2–5 ở 230400, 460800, 921600 | In `lim±`; không đạt ±2 % chỉ ghi nhận. Giới hạn theo tỉ lệ không phụ thuộc tốc độ là `ASSUMPTION` |
+| 7 | Ở cả 4 tốc độ, 24 dạng: lặp phép dò của bước 4 với 6 khung phát liền nhau (5 khung của Precondition, thêm 1 khung đuôi mang byte đảo của byte ngẫu nhiên, không kiểm), đọc `STAT`, `RXDATA` song song | In `lien+`, `lien−`. So với §9.2 chỉ để tham khảo, ca không kiểm (`ASSUMPTION`) |
+
+Pass criteria: bước 1, 2 và 5 đạt (bước 2, 5 ở 115200, cả 24 dạng, cả hai chiều). `lim±`, `lien±` là số đo, không phải yêu cầu của spec.
+
 
 ---
 
 # Phần 4. Ma trận trace
 
-Tổng: 20 test H, 51 test T, 15 test C = 86 test. Mọi Spec ID của sheet Veri_spec (115 mục) đều có ít nhất một test.
+Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Veri_spec (115 mục) đều có ít nhất một test.
 
 ## 4.1 Spec ID → REQ → Test
 
@@ -1097,8 +1113,8 @@ Tổng: 20 test H, 51 test T, 15 test C = 86 test. Mọi Spec ID của sheet Ver
 | 2.10.3.2 | REQ-RX-08 | T-2.10.3.2, C-07 |
 | 2.10.3.3 | REQ-RX-09 | T-2.10.3.2 |
 | 2.10.3.4 | REQ-RX-10 | T-2.10.3.2 |
-| 2.10.4.1 | REQ-RX-11 | H-06, T-2.10.4.1 |
-| 2.10.4.2 | REQ-RX-12 | T-2.10.4.2 |
+| 2.10.4.1 | REQ-RX-11 | H-06, T-2.10.4.1, C-16 |
+| 2.10.4.2 | REQ-RX-12 | T-2.10.4.2, C-16 |
 | 2.11.1.1 | REQ-FC-01 | H-17, T-2.11.1.1, C-15 |
 | 2.11.1.2 | REQ-FC-02 | H-17, T-2.11.1.1, C-15 |
 | 2.11.1.3 | REQ-FC-03 | T-2.2.2.2, C-15 |
@@ -1221,7 +1237,7 @@ Mô hình tham chiếu tự dự đoán kết quả từ stimulus; ở mức kh�
 | SB-02 | `pslverr` của mọi giao dịch, xét theo thứ tự E1 → E5 (TBG §5) | Mô hình thanh ghi + trạng thái TX/RX (có cửa sổ mơ hồ, xem dưới bảng) | 3.1.1.1, 3.1.2, 3.1.3.1, 3.1.4.1, 3.1.5, 3.2.1.4 | H-09, T-3.1.1.1, T-3.1.2, T-3.1.4.1, T-3.1.5, T-3.2.1.1, C-01, C-08, C-12, C-13 |
 | SB-03 | Sau lệnh có `pslverr=1`: không thanh ghi nào đổi, không có hành động | Mô hình thanh ghi | 3.1.6 | H-09, T-3.1.1.1, T-3.1.2, T-3.1.4.1, T-3.1.5, C-08, C-13 |
 | SB-04 | Khung trên `tx`: chuỗi bit, parity, số stop, độ dài mỗi bit `16·div_int + div_frac` chu kỳ, số khung (kể cả "không có khung") | TXDATA, CFG, BAUD đã ghi | 2.9.1.1, 2.9.1.3, 2.8.1.1, 2.3.1.1 | H-03, H-04, H-05, H-16, T-2.2.2.1, T-2.3.1.1, T-2.9.1.2, T-2.9.1.3, C-01, C-02 |
-| SB-05 | Byte nhận và các cờ `rx_done`, `parity_err`, `frame_err`, `overrun` (qua `R 010`, `R 004`) | Khung UART peer đã gửi | 2.10.1.1, 3.3.1, 3.3.2.1, 3.3.3 | H-03, H-05, H-06, H-07, T-2.10.2.2, T-2.10.3.2, T-2.10.4.2, T-3.3.1, T-3.3.2.1, T-3.3.3, C-03, C-07, C-09 |
+| SB-05 | Byte nhận và các cờ `rx_done`, `parity_err`, `frame_err`, `overrun` (qua `R 010`, `R 004`) | Khung UART peer đã gửi | 2.10.1.1, 3.3.1, 3.3.2.1, 3.3.3 | H-03, H-05, H-06, H-07, T-2.10.2.2, T-2.10.3.2, T-2.10.4.2, T-3.3.1, T-3.3.2.1, T-3.3.3, C-03, C-07, C-09, C-16 |
 | SB-06 | `tx_done` theo thời gian: xuống ở chu kỳ kế sau start_tx, lên ≤ 2 chu kỳ sau stop bit cuối | Mô hình TX; quan sát `stat_tx_done` ở mức `apb_uart_core`, `uo_out[3]` ở mức chip | 2.9.2.1, 2.9.2.2 | H-16, C-12 |
 | SB-07 | `irq` theo công thức ngắt | IER và các cờ của mô hình | 2.12.1.1 | H-18, C-11 |
 | SB-08 | `rts_n = rx_dis \| rx_done`, cho phép trễ ≤ 2 chu kỳ; bằng 1 trong reset cứng và trong 2 chu kỳ reset mềm | CFG và cờ `rx_done` của mô hình | 2.11.1.1, 2.11.1.2, 2.11.1.3 | H-17, T-2.2.2.2, C-15 |
@@ -1280,7 +1296,7 @@ Loại trừ cấu trúc của toggle (hằng theo đặc tả): `pready`, `prda
 | CG-07 | Ngắt | 10 dòng của bảng chân lý H-18; với từng nguồn {tx_done, rx_done, parity_err, frame_err, overrun}: cạnh lên và cạnh xuống của `irq` khi bit IE của nguồn đó bằng 1; bật và tắt IER khi cờ đã đặt | 2.5.1, 2.12.2.1, 2.12.2.2, 2.12.3.1, 2.12.3.2 | H-18, C-10, C-11 |
 | CG-08 | Điều khiển luồng | `cts_n` ∈ {0 lúc start_tx, 1 rồi hạ, lên 1 giữa khung, hạ cùng sườn start_tx}; 4 tổ hợp (`rx_dis`, `rx_done`) của `rts_n` | 2.9.3.1, 4.2.1, 2.11.1.1, 2.11.1.2, 2.11.1.3 | H-16, H-17, T-2.2.2.2, T-2.9.3.1, C-06, C-15 |
 | CG-09 | Reset | Reset mềm ở trạng thái {rảnh, TX bận, RX bận, chờ `cts_n`}; soft_rst + start_tx khi {`tx_done=1`, `tx_done=0`}; ghi CTRL theo từng lane; reset cứng giữa khung TX và RX | 2.7.1.2, 2.7.1.3, 4.1.1.1, 4.1.1.2, 2.6.1 | H-19, T-1.2.2, C-04, C-05, C-14 |
-| CG-10 | Lệch tốc độ bên phát | {−3 %, −2 %, 0, +2 %, +3 %} × n ∈ {7…12}; khung nối liền ở ±2 % | 2.10.4.1, 2.10.4.2, 4.3.1 | H-06, H-07, T-2.10.4.2, C-09 |
+| CG-10 | Lệch tốc độ bên phát | {−3 %, −2 %, 0, +2 %, +3 %} × n ∈ {7…12}; khung nối liền ở ±2 % | 2.10.4.1, 2.10.4.2, 4.3.1 | H-06, H-07, T-2.10.4.2, C-09, C-16 |
 | CG-11 | `tx_dis` / `rx_dis` | `tx_dis` ∈ {0, 1} × có start_tx; `rx_dis` ∈ {0, 1} × có khung đến; 4 tổ hợp CFG[6:5] đọc lại qua STAT[5:4] | 2.2.2.1, 2.2.2.2, 2.4.3.1 | T-2.2.2.1, T-2.2.2.2, T-2.4.3.1 |
 | CG-12 | Đồng thời | TX và RX cùng chạy; đọc RXDATA trùng chu kỳ byte mới; start_tx quanh thời điểm `tx_done` lên | 3.2.1.1, 2.10.3.3 | H-09, T-2.10.3.2, T-3.2.1.1, C-12 |
 | CG-13 | SPI và chân wrapper | Ghi × chỉ số {0, 2, 3, 5, 6, 7}; đọc × chỉ số {1, 4, 7}; `cmd[6:4] ≠ 000`; hủy khung ghi trước bit 48; hủy khung đọc sau bit 8; chuỗi host phát và nhận | 2.13.2.1, 2.13.2.2, 2.13.3.1, 2.13.3.2, 2.13.4.1, 2.13.4.2, 2.14.1.1, 2.14.1.2, 1.3.1 | H-20, H-10, H-11, H-12, H-13, H-14, H-15, T-1.3.1 |

@@ -1,4 +1,4 @@
-module apb_env #(parameter bit CORE = 0);
+module apb_env #(parameter bit CORE = 0, parameter int TIMEOUT_MS = 100);
   timeunit 1ns;
   timeprecision 1ps;
   logic pclk = 0, presetn = 1;
@@ -34,7 +34,7 @@ module apb_env #(parameter bit CORE = 0);
   `include "uart_peer.svh"
   `include "uart_coverage.svh"
   always #(CLK_NS / 2) pclk = ~pclk;
-  initial #100ms $fatal(1, "%m: timeout");
+  initial #(TIMEOUT_MS * 1ms) $fatal(1, "%m: timeout");
 
   covergroup apb_access @(posedge pclk);
     option.per_instance = 1;

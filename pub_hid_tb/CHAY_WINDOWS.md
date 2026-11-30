@@ -19,7 +19,15 @@ bash regress_win.sh hidden          # 108 test H, khoảng 15 phút trở lên
 bash regress_win.sh hidden 7 run_s7 # seed 7, kết quả ở run_s7/
 ```
 
-RTL mặc định là `../rtl/*.v`. Linux có Questa và make: xem `README.md`.
+RTL mặc định là `../src/*.v` (trên Windows `../rtl` thường chỉ là file text). Linux có Questa và make: xem `README.md`.
+
+## Kết quả 2026-11-30 (5 seed, RTL commit `af339b0`)
+
+| Seed | public | hidden |
+|---|---|---|
+| 1, 7, 2026, 134636190, 639149430 | 20/20 ở mỗi seed | 108/108 ở mỗi seed |
+
+CSV: `reports/2026-11-30_{public,hidden}_seed<seed>_q25_summary.csv`. Chạy 5 seed lần lượt mất hơn 2 giờ.
 
 ## Kết quả 2026-11-29 (seed 1, RTL commit `2fb7215`)
 

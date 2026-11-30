@@ -8,17 +8,18 @@ Mỗi ID trong [TESTPLAN.md](../docs/Testplan/TESTPLAN.md) có một file `tb_<i
 |---|---|
 | `common/` | `apb_env.sv` (APB BFM, SVA, covergroup), `spi_env.sv` (SPI BFM mức chip), `uart_peer.svh`, `uart_coverage.svh` |
 | `unit/` | Fixture mức unit: `baud_env.sv` (`baud_gen`), `regs_env.sv` (`uart_regs`), `spi_unit_env.sv` (`spi2apb`) |
-| `cases/` | 86 file `tb_<id>.sv`, mỗi ID trong testplan một file |
+| `cases/` | 87 file `tb_<id>.sv`, mỗi ID trong testplan một file |
+| `reports/` | Số đo giới hạn lệch baud của C-16 |
 | `run.py` | Runner QuestaSim |
 
 `apb_env.sv` cung cấp APB BFM, kiểm handshake và so sánh readback. `spi_env.sv` cung cấp BFM SPI mode 0 cho mức chip. `uart_peer.svh` dựng khung kỳ vọng, phát kích thích RX và kiểm chuỗi TX theo chu kỳ 25 MHz. Các fixture `baud_env.sv`, `regs_env.sv` và `spi_unit_env.sv` kiểm riêng hành vi cần quan sát ở cổng unit.
 
-## Chạy từ thư mục gốc của repo (`i2c-apb-uart/`)
+## Chạy từ thư mục gốc của repo (`I2C_APB_UART_product/`)
 
 ```powershell
 python -I -X utf8 tb/run.py --list
 python -I -X utf8 tb/run.py --compile-only
-$rtl = @(Get-ChildItem rtl -File -Filter '*.v' | ForEach-Object FullName)
+$rtl = @(Get-ChildItem src -File -Filter '*.v' | ForEach-Object FullName)
 python -I -X utf8 tb/run.py --rtl @rtl --case H-01 H-02 H-10
 python -I -X utf8 tb/run.py --rtl @rtl
 ```
@@ -31,10 +32,80 @@ Runner tạo thư mục `run-*` chứa log và UCDB. Dùng `--out-dir` để ch�
 
 ## Phạm vi đã xác minh
 
-- Có 86 file ca và 5 module fixture. Bước `--list` so ID file và liên kết `covered by` với testplan. Compile xác nhận mã SystemVerilog; bước gắn DUT và mô phỏng quyết định kết quả của ca.
+- Có 87 file ca và 5 module fixture. Bước `--list` so ID file và liên kết `covered by` với testplan. Compile xác nhận mã SystemVerilog; bước gắn DUT và mô phỏng quyết định kết quả của ca.
 - Các covergroup hiện có ghi nhận dạng khung, baud, APB, payload/parity, sai lệch tốc độ và lệnh SPI. Các bin và điểm đo Phần 5 còn thiếu được theo dõi trong [tiến độ triển khai](../docs/Testplan/FEATURE_testbenches.md).
 
+## C-16: đo giới hạn lệch baud bộ thu
+
+C-16 dò độ lệch baud lớn nhất mà bộ thu còn nhận đúng, cho 24 dạng khung ở 115200, 230400, 460800 và 921600. Riêng phần mô phỏng mất khoảng 70 giây (Questa 10.7c, máy hiện tại):
+
+```powershell
+python -I -X utf8 tb/run.py --questa-bin C:/questasim64_10.7c/win64 --rtl @rtl --case C-16 --seed 7
+```
+
+Cách đo: mỗi điểm δ reset DUT, bên phát gửi 5 byte (`0x00`, `0xFF`, `0x55`, `0x01` và một byte ngẫu nhiên theo seed) với độ dài bit `bit_DUT/(1 + δ)`, nghỉ ít nhất 2 bit sau mỗi khung. Điểm đạt khi cả 5 byte nhận đúng và không có cờ lỗi parity, frame, overrun. Ca thử 8 %, nếu sai thì chia đôi đến bước 0,05 %. Phép dò chạy hai lần: khung rời như trên (`lim±`), và 6 khung phát liền nhau với bên đọc chạy song song (`lien±`, khung thứ 6 mang byte đảo của byte ngẫu nhiên và không được kiểm). Ca chỉ FAIL khi ±2 % (REQ-RX-11) không đạt ở 115200; giới hạn đo được là số đo, không phải yêu cầu.
+
+Kết quả nằm trong `tb_c_16.log` của thư mục `run-*`, mỗi dạng khung một dòng:
+
+```text
+INFO C16 baud=<tốc độ> fmt=<5N1…8E2> n=<số bit của khung> lim+=<%> lim-=<%> ly_thuyet=<%> pm3=<PASS|FAIL> lien+=<%> lien-=<%>
+```
+
+- `lim+`: giới hạn khi bên phát nhanh hơn; `lim-`: khi bên phát chậm hơn. `8.00` là trần của phép dò: ở 8 % vẫn đạt.
+- `ly_thuyet`: `(0,5 − 1/16)/(n − 0,5)` (spec 9.2).
+- `pm3`: kết quả ở ±3 % (REQ-RX-12), đo với khung rời.
+- `lien+`, `lien-`: như `lim+`, `lim-` nhưng khung phát liền nhau.
+
+Giới hạn nhỏ nhất của **khung rời** (`lim+ / lim−`, %) qua 5 seed (1, 7, 2026, 134636190, 639149430) và mọi dạng khung cùng `n`, RTL commit `af339b0`:
+
+| n | Dạng khung | 115200 | 230400 | 460800 | 921600 | Lý thuyết |
+|---|---|---|---|---|---|---|
+| 7 | 5N1 | 8,00 / 7,72 | 8,00 / 7,72 | 8,00 / 7,91 | 8,00 / 7,91 | 6,73 |
+| 8 | 5N2, 5O1, 5E1, 6N1 | 7,63 / 6,69 | 7,58 / 6,69 | 7,39 / 6,88 | 7,39 / 6,88 | 5,83 |
+| 9 | 5O2, 5E2, 6N2, 6O1, 6E1, 7N1 | 6,59 / 5,89 | 6,59 / 5,89 | 6,41 / 6,08 | 6,41 / 6,03 | 5,15 |
+| 10 | 6O2, 6E2, 7N2, 7O1, 7E1, 8N1 | 5,84 / 5,28 | 5,80 / 5,28 | 5,66 / 5,42 | 5,66 / 5,42 | 4,61 |
+| 11 | 7O2, 7E2, 8N2, 8O1, 8E1 | 5,23 / 4,77 | 5,19 / 4,77 | 5,05 / 4,91 | 5,05 / 4,91 | 4,17 |
+| 12 | 8O2, 8E2 | 5,23 / 4,77 | 5,19 / 4,77 | 5,05 / 4,91 | 5,05 / 4,91 | 3,80 |
+
+Giới hạn nhỏ nhất khi **các khung phát liền nhau** (`lien+ / lien−`, %), cùng 5 seed:
+
+| n | 115200 | 230400 | 460800 | 921600 | Lý thuyết |
+|---|---|---|---|---|---|
+| 7 | 7,63 / 7,63 | 7,58 / 7,67 | 7,34 / 7,81 | 7,34 / 7,58 | 6,73 |
+| 8 | 6,59 / 6,59 | 6,59 / 6,64 | 6,36 / 6,64 | 6,41 / 6,55 | 5,83 |
+| 9 | 5,84 / 5,84 | 5,80 / 5,80 | 5,61 / 5,89 | 5,61 / 5,70 | 5,15 |
+| 10 | 5,23 / 5,23 | 5,19 / 5,19 | 5,05 / 5,28 | 5,05 / 5,05 | 4,61 |
+| 11 | 4,72 / 4,72 | 4,67 / 4,77 | 4,58 / 4,81 | 4,58 / 4,81 | 4,17 |
+| 12 | 4,30 / 4,72 | 4,30 / 4,72 | 4,16 / 4,77 | 4,16 / 4,72 | 3,80 |
+
+Đây là giới hạn nên dùng khi nói về nhận chuỗi ký tự liên tục; thấp nhất **4,16 %** (khung 12 bit, 460800 và 921600). Giới hạn khung rời cao hơn vì khi bên phát nhanh, mẫu của stop bit cuối rơi vào mức nghỉ (`1`) nên không bao giờ báo lỗi, còn khi bên phát chậm, mẫu stop 2 đọc vào stop 1.
+
+Cả 480 dòng đạt ±3 % (khung rời), mọi `lien±` đều trên 3 %, không giới hạn nào thấp hơn lý thuyết. Giữa 5 seed, `lim±` và `lien+` không đổi; `lien−` đổi ở 34/96 cặp (dạng khung, tốc độ), nhiều nhất 0,33 %, do byte ngẫu nhiên khác nhau, nên `lien−` trong bảng chưa chắc là trường hợp xấu nhất. Giới hạn chỉ đúng cho dữ liệu đã thử, trên tín hiệu mô phỏng không nhiễu, không jitter. Số đầy đủ: `tb/reports/2026-11-30_c16_limits.csv`.
+
+CG-10 được C-16 lấy mẫu ở ±2 % và ±3 %; bin 0 % do ca khác lấy mẫu.
+
 ## Kết quả regression và lỗi RTL đã phát hiện
+
+### Regression ngày 2026-11-30 (RTL commit `af339b0`)
+
+- 87 ca (QuestaSim 10.7c, seed 1): **81/87 PASS**. C-16 PASS. 6 ca FAIL là H-03, H-04, T-2.8.1.1, T-2.8.2.1, T-2.8.2.2, C-02, cùng lỗi fixture `baud_env.sv` như ngày 2026-11-29 (mục dưới).
+- C-16 với seed 1, 7, 2026, 134636190, 639149430: 5/5 PASS.
+- Bộ của thầy trong `pub_hid_tb/` (Questa FSE 25.1, `-nocvg`), cùng 5 seed: public 20/20, hidden 108/108 PASS ở mọi seed.
+- Độ phủ code gộp theo file (`vcover`, gồm cả testbench): 88,93 %. Số này thiếu 6 ca trên và chưa tách riêng RTL nên không dùng để kết luận ngưỡng 90 %.
+
+### Regression ngày 2026-11-29 (RTL commit `2fb7215`)
+
+QuestaSim 10.7c, seed 1: **80/86 PASS**.
+
+FAIL: H-03, H-04, T-2.8.1.1, T-2.8.2.1, T-2.8.2.2, C-02. Cả 6 ca dùng fixture `baud_env.sv` và dừng ở bước gắn DUT, chưa mô phỏng:
+
+```text
+(vopt-2912) Port 'presetn' not found in module 'baud_gen' (2nd connection).
+```
+
+RTL đã bỏ cổng `presetn` của `baud_gen` (`src/baud_gen.v`), còn `TB_GUIDE.md` và `baud_env.sv` vẫn khai báo cổng này. Chạy thử trên bản copy đã bỏ `.presetn(presetn)` trong `baud_env.sv`: 6/6 PASS. Fixture **chưa sửa**, chờ chốt giao diện `baud_gen`.
+
+### Regression trước đó (2026-11-17, 2026-11-21)
 
 Regression ngày 2026-11-17 chạy 86 ca trên 9 file RTL trong `src/`, dùng QuestaSim 10.7c, seed 1. Kết quả: **85/86 PASS**. Ca FAIL duy nhất là **T-1.2.2**, do lỗi RTL. Testbench không sai và không cần sửa.
 

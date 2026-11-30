@@ -1,7 +1,7 @@
 #!/bin/bash
 # regress_win.sh — thay cho `make regress` trên máy Windows không có make (Git Bash + Questa FSE 25.1).
 # Cách dùng: bash regress_win.sh [suite] [seed] [out_dir] [rtl...]
-#   suite: public | hidden | all, mặc định hidden;  seed mặc định 1;  out_dir mặc định run_win;  rtl mặc định ../rtl/*.v
+#   suite: public | hidden | all, mặc định hidden;  seed mặc định 1;  out_dir mặc định run_win;  rtl mặc định ../src/*.v
 #   out_dir và rtl tính theo thư mục đang đứng khi truyền vào.
 # Biến môi trường: QUESTA_BIN, VSIM_OPTS (mặc định -nocvg vì license Starter không có covergroup).
 # Kết quả: <out_dir>/res_<seed>/summary.csv và <out_dir>/res_<seed>/<mã>/sim.log. Logic PASS/FAIL giống Makefile.
@@ -15,7 +15,7 @@ RTL=()
 if [ $# -gt 0 ]; then
   for f in "$@"; do RTL+=("$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"); done
 else
-  RTL=("$HERE"/../rtl/*.v)
+  RTL=("$HERE"/../src/*.v)
 fi
 mkdir -p "$LIB" || exit 2
 LIB=$(cd "$LIB" && pwd)
