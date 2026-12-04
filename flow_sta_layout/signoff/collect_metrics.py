@@ -85,7 +85,7 @@ def main() -> int:
     # --- thông tin / cảnh báo ---
     add("info", "utilization (gồm fill)", m.get("design__instance__utilization"), True, False)
     add("info", "số buffer hold", m.get("design__instance__count__hold_buffer"), True, False)
-    add("info", "công suất tổng (W, tt, hoạt động mặc định)", m.get("power__total"), True, False)
+    add("info", "công suất tổng (W, lớn nhất trong các corner, activity mặc định)", m.get("power__total"), True, False)
     # Design rules outrank timing (docs/sta/STA_toi_uu_DC_ICC.md 7.1): any violator after layout fails sign-off.
     for k, name in [("design__max_slew_violation__count", "vi phạm max slew = 0"),
                     ("design__max_fanout_violation__count", "vi phạm max fanout = 0"),

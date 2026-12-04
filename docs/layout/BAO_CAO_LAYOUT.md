@@ -1,6 +1,6 @@
 # Báo cáo kết quả sau layout: `tt_um_hust_apb_uart`
 
-Ngày chạy: 2026-11-29 (harden) và 2026-11-30 (sign-off). Người lập: Lương Xuân Thanh. Tài liệu để trao đổi với thầy và các anh chị khoá trên.
+Ngày chạy: 2026-11-29 (harden lần đầu), 2026-11-30 (sign-off), 2026-12-03 (harden lại trên commit `5c1eef3`; mọi số liệu trong báo cáo khớp với lần chạy này). Người lập: Lương Xuân Thanh. Tài liệu để trao đổi với thầy và các anh chị khoá trên.
 
 **Kết luận.** LibreLane chạy hết flow trên template Tiny Tapeout, tile 1×1. Các tiêu chí bắt buộc về layout đều đạt:
 
@@ -33,8 +33,8 @@ Số liệu lấy từ STA của LibreLane có SPEF, ở 9 corner (3 process × 
 | Corner | Setup WS (ns) | Hold WS (ns) |
 |---|---|---|
 | max_ss_100C_1v60 | **21.998** (xấu nhất) | 0.830 |
-| nom_ss_100C_1v60 | — | 0.822 |
-| min_ss_100C_1v60 | — | 0.817 |
+| nom_ss_100C_1v60 | 22.042 | 0.822 |
+| min_ss_100C_1v60 | 22.084 | 0.817 |
 | max_tt_025C_1v80 | 22.847 | 0.315 |
 | nom_tt_025C_1v80 | 22.872 | 0.310 |
 | min_tt_025C_1v80 | 22.896 | 0.306 |
@@ -43,7 +43,6 @@ Số liệu lấy từ STA của LibreLane có SPEF, ở 9 corner (3 process × 
 | min_ff_n40C_1v95 | 23.191 | **0.112** (xấu nhất) |
 
 Ghi chú:
-- Dấu "—" nghĩa là script `metrics` của nhóm chỉ in setup WS của corner ss xấu nhất (max_ss).
 - **Đường critical (setup, ss):** `ui_in[2]` (`spi_cs_n`) → `input4` → `_0830_` (and2b) → `_1542_` (buf) → `uo_out[2]` (`spi_miso`). Đây là đường tổ hợp vào-ra do `spi_miso = miso_q & ~spi_cs_n` trong `spi2apb.v`. Arrival 9.752 ns, trong đó 8 ns là input delay. Bên trong design không có đường reg→reg nào gần tới hạn.
 - **Recovery/removal của reset bất đồng bộ:** không có vi phạm (`recrem.rpt`: "No paths found" với `-violators`).
 - **Clock skew xấu nhất:** setup 0.278 ns, hold −0.333 ns. Riêng corner max_ss là 0.328 / −0.473 ns.
@@ -58,7 +57,7 @@ Ghi chú:
 | Utilization | **85.6 %** |
 | Số instance (gồm fill, tap) / cell logic | 2 213 / 1 384 |
 | Dây route / via | 37 590 µm / 9 248 |
-| Công suất tổng (tt, hoạt động mặc định) | 0.629 mW (internal 0.479, switching 0.150, leakage 0.00002) |
+| Công suất tổng, nom_tt_025C_1v80 | 0.536 mW (internal 0.416, switching 0.120, leakage 0.000008); các corner khác ở bảng công suất bên dưới |
 | IR drop xấu nhất | 0.049 mV |
 
 | Loại cell | Số lượng | Diện tích (µm²) |
@@ -70,6 +69,26 @@ Ghi chú:
 | Buffer clock (CTS) | 64 | 1 158.6 |
 | Tap | 225 | 281.5 |
 | Inverter / buffer / antenna diode | 23 / 7 / 3 | 86.3 / 35.0 / 7.5 |
+
+Công suất theo corner (mW), từ `report_power` của bước `55-openroad-stapostpnr`, có SPEF sau route:
+
+| Corner | Internal | Switching | Leakage | Tổng |
+|---|---|---|---|---|
+| max_ss_100C_1v60 | 0.331 | 0.097 | 0.008774 | 0.437 |
+| nom_ss_100C_1v60 | 0.331 | 0.093 | 0.008774 | 0.433 |
+| min_ss_100C_1v60 | 0.331 | 0.089 | 0.008774 | 0.428 |
+| max_tt_025C_1v80 | 0.416 | 0.126 | 0.000008 | 0.542 |
+| **nom_tt_025C_1v80** | 0.416 | 0.120 | 0.000008 | **0.536** (điển hình) |
+| min_tt_025C_1v80 | 0.416 | 0.114 | 0.000008 | 0.530 |
+| max_ff_n40C_1v95 | 0.479 | 0.150 | 0.000020 | **0.629** (lớn nhất) |
+| nom_ff_n40C_1v95 | 0.479 | 0.143 | 0.000020 | 0.622 |
+| min_ff_n40C_1v95 | 0.479 | 0.136 | 0.000020 | 0.615 |
+
+Ghi chú:
+- `power__total` = 0.629 mW trong `metrics.json` là giá trị lớn nhất trong 9 corner (max_ff), không phải giá trị ở tt.
+- Activity là mặc định của OpenSTA (vectorless, không đọc VCD/SAIF), nên đây là số ước lượng, không phải công suất khi chạy test thật.
+- Ở nom_tt: clock 53.0 %, flip-flop 37.8 %, tổ hợp 9.2 %.
+- Leakage lớn nhất ở ss (100 °C), nhưng vẫn nhỏ hơn 2 % tổng công suất.
 
 ## 4. Kiểm tra vật lý và tương đương
 
@@ -120,7 +139,7 @@ LibreLane cảnh báo `GPL-0302: Target density 0.6000 is too low for the availa
 
 ### 5.6 Trạng thái mã nguồn của run
 
-Run được harden trên working tree **chưa commit**: commit gốc `2fb7215` cộng phần đổi cấu trúc sang template TT (`rtl/` → `src/`). RTL không đổi so với `2fb7215`, chỉ đổi đường dẫn. Cần commit trước khi chạy Actions để run trên GitHub khớp với báo cáo này.
+Lần harden ngày 2026-12-03 chạy trên commit `5c1eef3` (`runs/wokwi/final/commit_id.json`), đã gồm phần đổi cấu trúc sang template TT (`rtl/` → `src/`). RTL không đổi so với `2fb7215`, chỉ đổi đường dẫn. `src/` cũng không đổi từ `5c1eef3` tới `3ac9584`, nên run trên GitHub sẽ khớp với báo cáo này.
 
 ## 6. Câu hỏi cho thầy và các anh chị
 
@@ -144,6 +163,6 @@ make signoff     # sta_post + lec_pnr + metrics
 |---|---|
 | LibreLane | 3.0.14 (nix-shell) |
 | PDK | sky130A, ciel `8afc8346a57fe1ab7934ba5a6056ea8b4307` |
-| tt-support-tools | `main` @ `af6a6018` |
+| tt-support-tools | `main` @ `76fd03a5` |
 | Config | `src/config.json` |
 | Số liệu gốc | `runs/wokwi/final/metrics.json`, `flow_sta_layout/out/tt_um_hust_apb_uart/{sta/post_*,lec/pnr,metrics.md}` |
