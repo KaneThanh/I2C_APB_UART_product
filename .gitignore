@@ -51,3 +51,7 @@ HANDOFF.md
 /plans/
 AGENTS.md
 draft.md
+
+# GLS: gói netlist và thư mục chạy
+flow_sta_layout/gls/pkg/
+flow_sta_layout/gls/run_q25/
