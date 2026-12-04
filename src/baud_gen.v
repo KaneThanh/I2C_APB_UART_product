@@ -10,8 +10,10 @@ module baud_gen
   reg [3:0]  acc_q;
   wire [4:0]  acc_sum = {1'b0, acc_q} + {1'b0, div_frac};
   wire        carry   = acc_sum[4];                    // acc + div_frac >= 16
-  wire [12:0] target  = {1'b0, div_int} + {12'd0, carry} - 13'd1;
-  assign tick = en & ({1'b0, cnt_q} == target);
+  // tick when cnt_q = div_int + carry - 1, reusing the counter's +1 instead of a separate -1 adder;
+  // div_int = 0 with no carry never ticks, as the 13-bit compare did (div_int = 0 is rejected by E5 anyway)
+  wire [11:0] next_cnt = cnt_q + 12'd1;
+  assign tick = en & (carry ? (cnt_q == div_int) : ((next_cnt == div_int) & (div_int != 12'd0)));
 
   // no reset: every user asserts clr before en (TX at the start bit, RX at the start edge), and tick is 0 while en = 0
   always @(posedge pclk)
@@ -23,6 +25,6 @@ module baud_gen
         cnt_q <= 12'd0;
         acc_q <= acc_sum[3:0];
       end else
-        cnt_q <= cnt_q + 12'd1;
+        cnt_q <= next_cnt;
     end
 endmodule
