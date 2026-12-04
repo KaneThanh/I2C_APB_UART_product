@@ -256,7 +256,7 @@ Ví dụ giản đồ HTML §8: (1) ghi BAUD = 0x0000_900D, đạt; (2) đọc S
 |---|---|---|
 | **E1** | `paddr` ngoài {0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18}, kể cả không căn 4 byte. Đọc trả 0. | 3.1.1.x |
 | **E2** | Ghi RXDATA hoặc STAT (bất kể `pstrb`). | 3.1.2 |
-| **E3** | Khi `tx_done = 0`: ghi TXDATA (có `pstrb ≠ 0`), hoặc ghi CTRL có `pstrb[0] = 1` và `pwdata[0] = 1`. | 3.1.3.x |
+| **E3** | Khi `tx_done = 0`: ghi TXDATA (có `pstrb[0] = 1`), hoặc ghi CTRL có `pstrb[0] = 1` và `pwdata[0] = 1`. | 3.1.3.x |
 | **E4** | Khi `tx_done = 0` hoặc `rx_busy = 1`: ghi CFG có `pstrb[0] = 1`, hoặc ghi BAUD có `pstrb[0] = 1` hoặc `pstrb[1] = 1`. | 3.1.4.x |
 | **E5** | Ghi BAUD mà `div_int` **sau khi ghi** (gộp lane được ghi với giá trị hiện tại) bằng 0. | 3.1.5 |
 
@@ -643,7 +643,7 @@ Tiêu chí hoàn tất kiểm chứng: mọi test Priority 1 PASS; không SVA fa
 
 | Thanh ghi | Đọc | Ghi khi rảnh | Ghi khi `tx_done = 0` | Ghi khi `rx_busy = 1`, `tx_done = 1` |
 |---|---|---|---|---|
-| TXDATA | 0 | 0 | **E3** (`pstrb ≠ 0`) | 0 |
+| TXDATA | 0 | 0 | **E3** (`pstrb[0] = 1`) | 0 |
 | RXDATA | 0 | **E2** | **E2** | **E2** |
 | CFG | 0 | 0 | **E4** nếu `pstrb[0]` | **E4** nếu `pstrb[0]` |
 | CTRL | 0 | 0 | **E3** nếu `pstrb[0]` & `pwdata[0]` & không kèm `soft_rst` | 0 |

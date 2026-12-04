@@ -256,7 +256,7 @@ HTML §8 waveform example: (1) write BAUD = 0x0000_900D, passes; (2) read STAT r
 |---|---|---|
 | **E1** | `paddr` outside {0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18}, including non-4-byte-aligned addresses. Reads return 0. | 3.1.1.x |
 | **E2** | Write to RXDATA or STAT (regardless of `pstrb`). | 3.1.2 |
-| **E3** | While `tx_done = 0`: write to TXDATA (with `pstrb ≠ 0`), or write to CTRL with `pstrb[0] = 1` and `pwdata[0] = 1`. | 3.1.3.x |
+| **E3** | While `tx_done = 0`: write to TXDATA (with `pstrb[0] = 1`), or write to CTRL with `pstrb[0] = 1` and `pwdata[0] = 1`. | 3.1.3.x |
 | **E4** | While `tx_done = 0` or `rx_busy = 1`: write to CFG with `pstrb[0] = 1`, or write to BAUD with `pstrb[0] = 1` or `pstrb[1] = 1`. | 3.1.4.x |
 | **E5** | Write to BAUD where `div_int` **after the write** (merging the written lanes with the current value) equals 0. | 3.1.5 |
 
@@ -643,7 +643,7 @@ Verification completion criteria: all Priority 1 tests PASS; no SVA failures; st
 
 | Register | Read | Write when idle | Write when `tx_done = 0` | Write when `rx_busy = 1`, `tx_done = 1` |
 |---|---|---|---|---|
-| TXDATA | 0 | 0 | **E3** (`pstrb ≠ 0`) | 0 |
+| TXDATA | 0 | 0 | **E3** (`pstrb[0] = 1`) | 0 |
 | RXDATA | 0 | **E2** | **E2** | **E2** |
 | CFG | 0 | 0 | **E4** if `pstrb[0]` | **E4** if `pstrb[0]` |
 | CTRL | 0 | 0 | **E3** if `pstrb[0]` & `pwdata[0]` & not combined with `soft_rst` | 0 |
