@@ -16,9 +16,12 @@ nix-shell ~/librelane/shell.nix
 
 ```bash
 export PDK_ROOT=$HOME/.ciel
+ciel enable --pdk-family sky130 8afc8346a57fe1ab7934ba5a6056ea8b43078e71   # downloads it if missing
 ```
 
-`PDK_ROOT` must contain `sky130A/libs.ref/sky130_fd_sc_hd/lib/*.lib` and `sky130A/libs.tech/openlane/sky130_fd_sc_hd/{no_synth,drc_exclude}.cells`. If your PDK has another layout (for example OpenROAD-flow-scripts), give the files directly:
+Use this exact open_pdks version: it is the one LibreLane 3.0.14 pins (`librelane/pdk_hashes.yaml`) and the one the layout was signed off with. The Makefile reads `$PDK_ROOT/ciel/sky130/versions/<PDK_HASH>/sky130A` directly, so a different `ciel enable` (for example by tt_tool) does not change synthesis. Newer versions rename `libs.tech/openlane/` to `libs.tech/librelane/` and use a different dont_use list, so area and timing would not match the reports. Override with `PDK_HASH=...` or `SKY130A=...` only on purpose.
+
+`SKY130A` must contain `libs.ref/sky130_fd_sc_hd/lib/*.lib` and `libs.tech/openlane/sky130_fd_sc_hd/{no_synth,drc_exclude}.cells`. If your PDK has another layout (for example OpenROAD-flow-scripts), give the files directly:
 
 ```bash
 make synth LIB_tt=<dir>/sky130_fd_sc_hd__tt_025C_1v80.lib DU_FILES="<dir>/no_synth.cells <dir>/drc_exclude.cells"

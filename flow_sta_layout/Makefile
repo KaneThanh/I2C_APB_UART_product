@@ -28,7 +28,9 @@ SHELL     := /bin/bash
 ROOT      := $(abspath ..)
 PDK_ROOT  ?= $(HOME)/.ciel
 PDK       ?= sky130A
-SKY130A   ?= $(PDK_ROOT)/$(PDK)
+# Same open_pdks version LibreLane 3.0.14 pins (librelane/pdk_hashes.yaml), whatever `ciel enable` chose.
+PDK_HASH  ?= 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+SKY130A   ?= $(PDK_ROOT)/ciel/sky130/versions/$(PDK_HASH)/$(PDK)
 PDK_HD    ?= $(SKY130A)/libs.ref/sky130_fd_sc_hd
 DU_DIR    ?= $(SKY130A)/libs.tech/openlane/sky130_fd_sc_hd
 LIB_tt    ?= $(PDK_HD)/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
@@ -66,7 +68,7 @@ SPEF_DIR  = $(RUN)/final/spef
 
 export PDK_ROOT PDK
 
-.PHONY: help all lint synth sta sta_all lec_syn harden harden_apb \
+.PHONY: help all lint pdk_check synth sta sta_all lec_syn harden harden_apb \
         sta_post lec_pnr gls metrics signoff clean
 
 help:
@@ -83,12 +85,14 @@ lint:
 
 # ---- 2. synthesis ---------------------------------------------------------------------------------
 DU_FILES  ?= $(DU_DIR)/no_synth.cells $(DU_DIR)/drc_exclude.cells
+pdk_check:
+	@for f in $(DU_FILES) $(LIB_tt); do test -f $$f || { echo "missing $$f: install the PDK with: ciel enable --pdk-family sky130 $(PDK_HASH) (README section 1)"; exit 2; }; done
+
 out/dont_use.txt: $(wildcard $(DU_FILES))
 	@mkdir -p out
-	@for f in $(DU_FILES) $(LIB_tt); do test -f $$f || { echo "missing $$f: set PDK_ROOT, or LIB_tt/LIB_ss/LIB_ff and DU_FILES (README section 1)"; exit 2; }; done
 	cat $(DU_FILES) | sed -E 's/#.*//; s/[[:space:]]+//g' | grep -v '^$$' | LC_ALL=C sort -u > $@
 
-synth: out/dont_use.txt
+synth: pdk_check out/dont_use.txt
 	@mkdir -p $(O)/synth
 	TOP=$(TOP) LIB=$(LIB_tt) DONT_USE=$(abspath out/dont_use.txt) OUT_V=$(NL) SRCS="$(SRCS)" \
 	  $(YOSYS) -q -l $(O)/synth/synth.log -c synth/synth.tcl
