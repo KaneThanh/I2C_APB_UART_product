@@ -2,9 +2,9 @@
 
 Ngày chạy: 2026-11-29 (harden lần đầu), 2026-11-30 (sign-off), 2026-12-03 (harden lại trên commit `5c1eef3`; mọi số liệu trong báo cáo khớp với lần chạy này). Người lập: Lương Xuân Thanh. Tài liệu để trao đổi với thầy và các anh chị khoá trên.
 
-**Phạm vi RTL.** Mọi số layout, STA và GLS trong báo cáo này là của RTL trên `main` (`src/` giống commit `5c1eef3` và `3ac9584`), tức `baud_gen` dùng phép so sánh `== target`. Branch `ppa/baud-b` chứa báo cáo này đã đổi `baud_gen` sang `>= target` (xem `PPA_BRANCH.md`). Bản B mới có số tổng hợp (10 244.8 µm² so với 10 687.8 µm², −4.1 %), 20/20 test APB công khai trên RTL và LEC với netlist Yosys, **chưa harden và chưa chạy GLS**.
+**Phạm vi RTL.** Mọi số liệu tổng hợp, STA, layout và GLS trong báo cáo này là của RTL gốc trên `main`. Phần `src/` giống nhau ở các commit `5c1eef3` (run layout top TT), `3ac9584` (run layout `apb_uart` cho GLS) và `30bc7f2` (`main` hiện tại, dùng để chạy lại tổng hợp và STA trước layout).
 
-**Kết luận.** LibreLane chạy hết flow trên template Tiny Tapeout, tile 1×1. Các tiêu chí bắt buộc về layout đều đạt:
+**Kết luận.** Tổng hợp cho 10 687.8 µm² (181 FF), lint sạch, LEC giữa RTL và netlist tổng hợp tương đương, STA trước layout không có vi phạm setup (mục 2). LibreLane chạy hết flow trên template Tiny Tapeout, tile 1×1. Các tiêu chí bắt buộc về layout đều đạt:
 
 - setup WS +21.998 ns ở corner xấu nhất (ss),
 - hold WS +0.112 ns (ff),
@@ -12,9 +12,9 @@ Ngày chạy: 2026-11-29 (harden lần đầu), 2026-11-30 (sign-off), 2026-12-0
 - LVS khớp,
 - antenna = 0,
 - LEC giữa RTL và netlist sau layout tương đương,
-- GLS có SDF: 20/20 test công khai PASS ở cả tt, ss, ff (trên netlist `apb_uart` sau layout riêng, mục 5).
+- GLS có SDF: 20/20 test công khai PASS ở cả tt, ss, ff (trên netlist `apb_uart` sau layout riêng, mục 6).
 
-Còn ba việc mở: 179 vi phạm max slew (chỉ ở corner ss) và 1 vi phạm max fanout (gốc cây clock); số liệu KLayout DRC chưa có; bộ hidden test mới chạy GLS được 22/108 ở tt; GLS của top TT và GitHub Actions chưa chạy. Nguyên nhân và hướng sửa ở mục 6.1, 6.2. Mục 7 liệt kê các câu hỏi cần thầy và các anh chị góp ý. **Chưa sửa gì** trong thiết kế hay cấu hình.
+Còn ba việc mở: 179 vi phạm max slew (chỉ ở corner ss) và 1 vi phạm max fanout (gốc cây clock); số liệu KLayout DRC chưa có; bộ hidden test mới chạy GLS được 22/108 ở tt; GLS của top TT và GitHub Actions chưa chạy. Nguyên nhân và hướng sửa ở mục 7.1, 7.2. Mục 8 liệt kê các câu hỏi cần thầy và các anh chị góp ý. **Chưa sửa gì** trong thiết kế hay cấu hình.
 
 ## 1. Đối chiếu checklist G7–G9
 
@@ -29,7 +29,45 @@ Còn ba việc mở: 179 vi phạm max slew (chỉ ở corner ss) và 1 vi phạ
 | G9 | GitHub Actions của repo TT xanh | chưa push cấu trúc mới | Chưa làm |
 | G9 | Báo cáo đủ 10 mục phần E | chưa làm | Chưa làm |
 
-## 2. Timing sau route
+## 2. Tổng hợp và STA trước layout
+
+Chạy lại ngày 2026-12-05 trên `main` @ `30bc7f2`: `make -C flow_sta_layout lint synth sta_all lec_syn` cho top TT, và `make -C flow_sta_layout TOP=apb_uart synth sta_all` cho top `apb_uart`.
+- Tổng hợp: Yosys, `synth/synth.tcl`, thư viện corner tt, cùng danh sách `dont_use` với LibreLane.
+- STA: OpenSTA, `sta/sta.tcl`, clock lý tưởng (chưa có CTS), không có điện dung dây (chưa có SPEF). SDC là `constraints/tt_wrapper.sdc` cho top TT và `constraints/apb_uart.sdc` cho `apb_uart`.
+- Netlist Yosys gần với netlist trong LibreLane nhưng không trùng (LibreLane dùng script ABC riêng). Số ở mục này chỉ để ước lượng; số sign-off là số sau route (mục 3–5).
+
+### 2.1 Kết quả tổng hợp
+
+| Hạng mục | `tt_um_hust_apb_uart` (tape-out) | `apb_uart` (dùng cho GLS) |
+|---|---:|---:|
+| Diện tích cell (µm²) | **10 687.8** | 8 481.9 |
+| Số cell chuẩn | 878 | 721 |
+| Flip-flop | 181 | 126 |
+| Trong đó FF không reset (`dfxtp`) | 97 | 59 |
+| Lint (Verilator `-Wall`) | PASS, 0 warning | — |
+| LEC RTL ↔ netlist Yosys (eqy) | `LEC PASS`, 70 partition | — |
+
+Hiệu số 181 − 126 = 55 FF là phần `spi2apb` của wrapper TT.
+
+### 2.2 STA trước layout
+
+| Top | Corner | Setup WS (ns) | Hold WS (ns) | Max slew / cap / fanout (số chân vi phạm) |
+|---|---|---:|---:|---|
+| `tt_um_hust_apb_uart` | ss | 23.130 | 0.424 | 148 / 2 / 23 |
+| | tt | 23.431 | 0.096 | 100 / 1 / 23 |
+| | ff | 23.540 | **−0.021** (TNS −0.154) | 100 / 1 / 23 |
+| `apb_uart` | ss | 17.820 | 0.424 | 113 / 3 / 18 |
+| | tt | 21.072 | 0.096 | 97 / 1 / 18 |
+| | ff | 22.240 | **−0.021** (TNS −0.106) | 84 / 1 / 18 |
+
+- **Đường setup xấu nhất:**
+  - Top TT: `ui_in[2]` (`spi_cs_n`) → `uo_out[2]` (`spi_miso`), cùng đường critical với sau route (mục 3).
+  - `apb_uart`: `paddr[6]` → `pslverr`, đường tổ hợp vào-ra của cổng APB.
+- **Hold âm ở ff** là đường FF→FF trong `sync_2ff`: `u_core.u_sync_cts.meta_q` → `u_core.u_sync_cts.sync_q`, hai FF nối thẳng không có logic ở giữa. Với clock lý tưởng và không có dây, đường này nhanh hơn yêu cầu hold. Sau layout, CTS và bước sửa hold chèn buffer, nên hold sau route đạt +0.112 ns ở ff (mục 3).
+- **Vi phạm slew/cap/fanout trước layout là dự kiến:** chưa có bước resizer chèn buffer. Ví dụ `rst_n` kéo 85 tải (slew 1.97 ns ở ss), `_0832_/X` kéo 38 tải. Sau layout số vi phạm fanout chỉ còn 1 (gốc cây clock) và slew còn 179 (mục 7.1).
+- Recovery/removal của reset bất đồng bộ đạt ở mọi corner (slack recovery ss khoảng 30 ns, removal ff khoảng 8 ns).
+
+## 3. Timing sau route
 
 Số liệu lấy từ STA của LibreLane có SPEF, ở 9 corner (3 process × 3 RC). STA của nhóm (`make sta_post`, file `sta/sta_post.tcl` với `constraints/tt_wrapper.sdc`) chạy lại 3 corner chính và ra cùng số: ss/max 21.998 / 0.830, tt/nom 22.872 / 0.310, ff/min 23.191 / 0.112 ns. Clock 40 ns (25 MHz), uncertainty 0.25 ns, input/output delay 8 ns.
 
@@ -50,7 +88,7 @@ Ghi chú:
 - **Recovery/removal của reset bất đồng bộ:** không có vi phạm (`recrem.rpt`: "No paths found" với `-violators`).
 - **Clock skew xấu nhất:** setup 0.278 ns, hold −0.333 ns. Riêng corner max_ss là 0.328 / −0.473 ns.
 
-## 3. Diện tích, cell và công suất
+## 4. Diện tích, cell và công suất
 
 | Hạng mục | Giá trị |
 |---|---|
@@ -95,29 +133,29 @@ Ghi chú:
 - Ở nom_tt: clock 53.0 %, flip-flop 37.8 %, tổ hợp 9.2 %.
 - Leakage lớn nhất ở ss (100 °C), nhưng vẫn nhỏ hơn 2 % tổng công suất.
 
-## 4. Kiểm tra vật lý và tương đương
+## 5. Kiểm tra vật lý và tương đương
 
 | Kiểm tra | Kết quả |
 |---|---|
 | Route DRC (OpenROAD) | 0 |
 | Magic DRC | 0 |
-| KLayout DRC | chưa chạy (xem mục 6.3) |
+| KLayout DRC | chưa chạy (xem mục 7.3) |
 | LVS (Netgen) | 0 lỗi: thiết bị, net và chân đều khớp |
 | Antenna | 0 net, 0 chân vi phạm (3 diode được chèn) |
 | Max cap | 0 vi phạm |
 | LEC RTL ↔ netlist sau layout (eqy) | `LEC PASS`, 70 partition chứng minh, `eqy rc=0` |
 
-## 5. GLS sau layout
+## 6. GLS sau layout
 
 Nguồn: branch `luong-son-tung`, commit `93631c5` ("Add Reports for Public GLS Tb"), thư mục `flow_sta_layout/gls/` (`README.md`, `run_q25.sh`, `run_all_q25.sh`, `reports/2026-12-04_*.csv`).
 
-### 5.1 Netlist dùng cho GLS: layout riêng của `apb_uart`
+### 6.1 Netlist dùng cho GLS: layout riêng của `apb_uart`
 
 Testbench `pub_hid_tb/` (20 test công khai P, 108 test hidden H) nối vào cổng APB của `apb_uart`, không nối được vào top TT. Vì vậy nhóm harden riêng `apb_uart` (`make harden_apb`, `flow_sta_layout/librelane_apb_uart/config.json`) chỉ để lấy netlist và SDF. Layout này **không được tape-out**.
 
 Run `librelane_apb_uart/runs/RUN_2026-12-04_10-05-28`, commit `3ac9584` (cùng `src/` với `main`), clock 40 ns, `base.sdc` mặc định:
 
-| Hạng mục | `apb_uart` (cho GLS) | `tt_um_hust_apb_uart` (tape-out, mục 2–4) |
+| Hạng mục | `apb_uart` (cho GLS) | `tt_um_hust_apb_uart` (tape-out, mục 3–5) |
 |---|---|---|
 | Die | 157.14 × 167.86 µm (`FP_CORE_UTIL 40`) | 161.00 × 111.52 µm (tile 1×1) |
 | Diện tích cell, không tính fill | 11 010.6 µm² (1 253 cell) | 14 117.3 µm² (1 384 cell) |
@@ -131,13 +169,13 @@ Run `librelane_apb_uart/runs/RUN_2026-12-04_10-05-28`, commit `3ac9584` (cùng `
 | Công suất nom_tt (activity mặc định) | 0.307 mW | 0.536 mW |
 
 - Setup của `apb_uart` thấp hơn vì đường critical là đường tổ hợp vào-ra `paddr[3]` → `pslverr` (ở max_ss), chịu cả input lẫn output delay. Top TT không có đường này vì APB nằm sau `spi2apb`. Cả hai đều dư nhiều.
-- Vi phạm slew ở `apb_uart` có cùng nguyên nhân với top TT (mục 6.1): các buffer `fanout*` cũng là `clkdlybuf4s25_1`, ví dụ `fanout96`, `fanout91`.
+- Vi phạm slew ở `apb_uart` có cùng nguyên nhân với top TT (mục 7.1): các buffer `fanout*` cũng là `clkdlybuf4s25_1`, ví dụ `fanout96`, `fanout91`.
 - Run này bật KLayout DRC (khác template TT) và ra 0 lỗi. Đây là số của layout `apb_uart`, không thay được KLayout DRC của top TT.
 - Run `RUN_2026-12-05_09-02-54` trong cùng thư mục chưa chạy xong (không có `final/`), không dùng trong báo cáo.
 
-### 5.2 Kết quả GLS (Questa FSE 25.1, seed 1, ngày 2026-12-04)
+### 6.2 Kết quả GLS (Questa FSE 25.1, seed 1, ngày 2026-12-04)
 
-Netlist `apb_uart.nl.v` và SDF `nom_{tt,ss,ff}` từ run ở mục 5.1. Cell sky130 chạy có khối `specify` (không đặt `FUNCTIONAL`), annotate SDF vào `/tb_top/dut`.
+Netlist `apb_uart.nl.v` và SDF `nom_{tt,ss,ff}` từ run ở mục 6.1. Cell sky130 chạy có khối `specify` (không đặt `FUNCTIONAL`), annotate SDF vào `/tb_top/dut`.
 
 | Corner (SDF) | Public (20 test P) | Hidden (108 test H) |
 |---|---|---|
@@ -149,7 +187,7 @@ Mỗi test chỉ được tính PASS khi đồng thời: testbench báo `PASS` v
 
 Thời gian mô phỏng dài nhất: P7.1 (211–281 s) và P2.2 (111–156 s) mỗi corner. Ước tính chạy đủ 108 test hidden mất khoảng 21–47 giờ mỗi corner trên máy đã chạy.
 
-### 5.3 Giới hạn của kết quả GLS
+### 6.3 Giới hạn của kết quả GLS
 
 - **Tắt timing check ở 2 FF đồng bộ tầng 1** (`_1240_`, `_1242_`, có Q nối `*meta_q`). Đây là FF đầu của `sync_2ff`, nhận tín hiệu bất đồng bộ từ ngoài, nên vi phạm setup/hold ở đó là bình thường và được tầng 2 xử lý.
 - **Bộ lọc vi phạm timing chưa được thử bằng một vi phạm cố ý.** Chưa chứng minh được rằng nếu có vi phạm thì script sẽ bắt được.
@@ -157,11 +195,10 @@ Thời gian mô phỏng dài nhất: P7.1 (211–281 s) và P2.2 (111–156 s) m
 - Chạy với `-nocvg`, không thu functional coverage.
 - Chỉ dùng SDF corner `nom`, chưa chạy với SDF `min`/`max`.
 - GLS chạy trên top `apb_uart`, không phải top tape-out. Top TT có thể kiểm bằng `test/` (cocotb, `GATES=yes`) nhưng **chưa chạy**.
-- Netlist GLS là của RTL `main`. Bản `baud_gen` B trên branch này chưa có GLS.
 
-## 6. Vấn đề cần lưu ý
+## 7. Vấn đề cần lưu ý
 
-### 6.1 Max slew: 179 vi phạm, chỉ ở corner ss
+### 7.1 Max slew: 179 vi phạm, chỉ ở corner ss
 
 | Corner | max | nom | min |
 |---|---|---|---|
@@ -189,52 +226,51 @@ Thời gian mô phỏng dài nhất: P7.1 (211–281 s) và P2.2 (111–156 s) m
   3. *Không đề xuất:* nới `MAX_TRANSITION_CONSTRAINT` (chỉ làm vi phạm biến mất trên báo cáo), hoặc nhân bản tín hiệu `_0531_` trong RTL. Yosys sẽ gộp các bản giống nhau trừ khi gắn `(* keep *)`, và cách này tốn thêm cell trong khi không bỏ được cell delay yếu.
   - Sau khi sửa phải harden lại, kiểm tra hold ở ff/min và utilization.
 
-### 6.2 Max fanout: 1 vi phạm ở gốc cây clock
+### 7.2 Max fanout: 1 vi phạm ở gốc cây clock
 
-`clkbuf_0_clk/X` (`clkbuf_16`) kéo thẳng 16 `clkbuf_8` (`clknet_4_*`), vượt giới hạn `MAX_FANOUT_CONSTRAINT = 10`. CTS dựng cây có 16 nhánh ở tầng 4, rồi bước hậu xử lý bỏ các tầng trung gian. Skew, slew và timing của clock vẫn đạt (mục 2), và tải vẫn nằm trong `max_capacitance` của `clkbuf_16`.
+`clkbuf_0_clk/X` (`clkbuf_16`) kéo thẳng 16 `clkbuf_8` (`clknet_4_*`), vượt giới hạn `MAX_FANOUT_CONSTRAINT = 10`. CTS dựng cây có 16 nhánh ở tầng 4, rồi bước hậu xử lý bỏ các tầng trung gian. Skew, slew và timing của clock vẫn đạt (mục 3), và tải vẫn nằm trong `max_capacitance` của `clkbuf_16`.
 
 - **Nguồn của giới hạn:** cùng file `config.tcl` của open_pdks (`MAX_FANOUT_CONSTRAINT 10`). LibreLane `scripts/base.sdc` chuyển thành `set_max_fanout 10 [current_design]`, nên áp cho cả net clock. Thư viện cell không có giới hạn fanout. CTS tối ưu theo skew và slew, không xét fanout.
 - **Hướng xử lý:** đề xuất chấp nhận và giải thích. Nếu bắt buộc về 0, có thể thử `"CTS_DISABLE_POST_PROCESSING": 1` để giữ tầng trung gian. Cách này thêm vài buffer clock, trong khi clock đang chiếm 53 % công suất. Một cách khác là chỉnh `CTS_SINK_CLUSTERING_SIZE` / `CTS_SINK_CLUSTERING_MAX_DIAMETER`, nhưng kết quả khó đoán.
 
-### 6.3 KLayout DRC chưa có số liệu
+### 7.3 KLayout DRC chưa có số liệu
 
 Template TT đặt `RUN_KLAYOUT_DRC: 0` để tiết kiệm thời gian, và ghi chú không sửa phần này. Precheck của TT (`tt/precheck/precheck.py`) chạy `KLayout FEOL`, `KLayout BEOL` và `KLayout offgrid` cho sky130. Job `precheck` trong `.github/workflows/gds.yaml` cũng chạy các bước này, nên khi Actions xanh sẽ có số KLayout DRC = 0. Có thể chạy precheck ở máy trước khi push.
 
-### 6.4 Placement đã chạm trần mật độ
+### 7.4 Placement đã chạm trần mật độ
 
 LibreLane cảnh báo `GPL-0302: Target density 0.6000 is too low for the available free area` và tự nâng lên 0.77. Nghĩa là giá trị `PL_TARGET_DENSITY_PCT: 60` trong config không còn tác dụng. Utilization 85.6 % khá cao, nên resizer ít chỗ chèn buffer, và nếu thêm logic thì khó route.
 
-### 6.5 Các cảnh báo khác, không ảnh hưởng kết quả
+### 7.5 Các cảnh báo khác, không ảnh hưởng kết quả
 
 - `RSZ-0020: found 2 floating nets`: đó là `VGND` và `VPWR`, trước khi tạo lưới nguồn. LVS vẫn khớp.
 - `PNR_SDC_FILE` / `SIGNOFF_SDC_FILE` không khai báo, nên LibreLane dùng `base.sdc` mặc định. Ràng buộc giống `constraints/tt_wrapper.sdc`, và STA của nhóm ra cùng số.
 - `DRT-0349` (LEF58_ENCLOSURE), `VSRC_LOC_FILES` của IR drop, và checker dây dài bị bỏ qua: đều là cảnh báo chung của TT/sky130.
 
-### 6.6 Chân `tx_done` là tín hiệu giải mã tổ hợp
+### 7.6 Chân `tx_done` là tín hiệu giải mã tổ hợp
 
 `tx_done = (state_q == S_IDLE)` trong `src/uart_tx.v` đi thẳng ra `uo_out[3]`. Hai chuyển trạng thái đổi nhiều bit cùng lúc, `S_WAIT_CTS 001 → S_START 010` và `S_DATA 011 → S_PARITY 100`, có thể tạo xung `000` thoáng qua trên chân này. STA đạt setup/hold không loại trừ khả năng đó. Trong chip, mọi chỗ dùng `tx_done` đều đồng bộ nên không ảnh hưởng. Chân ra chỉ đúng khi lấy mẫu đồng bộ theo `clk`. Comment "glitch-free" ở `src/uart_tx.v:33` mạnh hơn điều RTL bảo đảm. Nếu cần chân sạch glitch, phải thêm 1 FF (khoảng 21–26 µm²) rồi harden lại.
 
-### 6.7 Trạng thái mã nguồn của run
+### 7.7 Trạng thái mã nguồn của run
 
 Lần harden ngày 2026-12-03 chạy trên commit `5c1eef3` (`runs/wokwi/final/commit_id.json`), đã gồm phần đổi cấu trúc sang template TT (`rtl/` → `src/`). RTL không đổi so với `2fb7215`, chỉ đổi đường dẫn. `src/` và `info.yaml` cũng không đổi từ `5c1eef3` tới `main` hiện tại (`30bc7f2`), nên số liệu trong báo cáo này là kết quả của `main`.
 
-Các thử nghiệm tối ưu `baud_gen` (`ppa/baud-a`, `ppa/baud-b`, `ppa/baud-ab`) nằm trên branch riêng, chưa merge, và chưa harden. Mỗi branch có file `PPA_BRANCH.md` ghi số tổng hợp của branch đó.
-
-## 7. Câu hỏi cho thầy và các anh chị
+## 8. Câu hỏi cho thầy và các anh chị
 
 1. Khi chấm phần synth, STA và layout, bộ file của ban chấm (script tổng hợp, SDC, cấu hình LibreLane) là bản cho thiết kế có I2C hay không có I2C?
-2. Vi phạm slew ở corner ss (1.05 ns, trên giới hạn flow 0.75 ns nhưng dưới khoảng 1.5 ns của thư viện) có cần sửa để sign-off không, hay chỉ cần giải thích trong báo cáo? Nếu sửa, hướng đề xuất ở mục 6.1 có được chấp nhận không?
+2. Vi phạm slew ở corner ss (1.05 ns, trên giới hạn flow 0.75 ns nhưng dưới khoảng 1.5 ns của thư viện) có cần sửa để sign-off không, hay chỉ cần giải thích trong báo cáo? Nếu sửa, hướng đề xuất ở mục 7.1 có được chấp nhận không?
 3. Fanout 16 ở gốc cây clock (`clkbuf_0_clk`) có cần xử lý, hay chấp nhận như kết quả của CTS?
 4. Nếu phải sửa câu 2 hoặc 3, nhóm có được thêm khoá vào `src/config.json` không, khi yêu cầu là dùng "LibreLane cấu hình chung"?
 5. KLayout DRC: lấy kết quả từ precheck TT (Actions) có được tính cho mục "DRC KLayout = 0" không?
 6. Utilization 85.6 % trên tile 1×1 (LibreLane đã tự nâng mật độ placement từ 60 % lên 77 %) có ổn không, nhất là nếu sau này thêm DFT (scan)?
 
-## 8. Cách tái lập
+## 9. Cách tái lập
 
 ```bash
 nix-shell ~/librelane/shell.nix
 export PDK_ROOT=$HOME/.ciel
 cd flow_sta_layout
+make all         # lint, synth, sta_all, lec_syn (mục 2); thêm TOP=apb_uart cho top GLS
 make harden      # LibreLane qua tt_tool, kết quả ở ../runs/wokwi/final/
 make signoff     # sta_post + lec_pnr + metrics
 ```
